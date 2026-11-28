@@ -28,13 +28,24 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- instellingen
 OMSLAG_CHEAP = 1.6    # goedkoop uur: pomp moet winnen (lagere omslag = meer pomp)
-OMSLAG_NORMAL = 1.9   # normaal uur
-OMSLAG_PEAK = 2.4     # duur uur: gas eerder in beeld (hogere omslag = meer gas)
+# De brandstofprijs wordt EXACT uitgerekend, niet uit dagtypes (28-11-2026).
+# De manager vergelijkt zijn gemeten COP met (stroomtarief / brandstofprijs);
+# schrijf je de brandstofprijs als  stroomtarief x gasprijs-per-kWh / uurprijs,
+# dan is die verhouding precies het economische omslagpunt van dat uur — geen
+# drempels, geen aannames. De dagtypes deden dit fout op vlakke dagen: bij
+# prijzen van 0,33-0,40 werd elk uur "duur" en stond de omslag op 2,4 terwijl
+# het echte kantelpunt 1,5-1,8 was, waardoor de ketel onnodig bijsprong.
+GAS_EUR_PER_KWH = 0.207   # echte gasprijs (2,02 EUR/m3 / 9,77 kWh per m3)
+OMSLOG_MIN = 1.15         # veiligheidsklemmen op de impliciete omslag
+OMSLOG_MAX = 3.5
+# Alleen nog voor de status/log: welk dagtype is dit uur (relatief)?
+OMSLAG_CHEAP = 1.6
+OMSLAG_PEAK = 2.4
 P_CHEAP = 30          # percentile van de dagprijzen waaronder = goedkoop uur
 P_PEAK = 70           # percentile waarboven = duur uur
 FUEL_MIN_EUR = 0.05   # veiligheidsklemmen op de brandstofprijs
 FUEL_MAX_EUR = 0.50
-FALLBACK_EL_EUR = 0.45  # als de bus de stroomprijs even niet levert
+FALLBACK_EL_EUR = 0.55  # veld [C-0C]/midden in de manager; de verhouding moet kloppen
 REFRESH_MIN = 30      # ook zonder wijziging elke 30 min opnieuw sturen
 
 # Stooklijn-deviatie (aanvoertemperatuur) naar buitentemperatuur.
@@ -140,16 +151,20 @@ def read_prices():
 
 
 def decide(price_now, prices, el_eur):
+    """Brandstofprijs zó dat de manager-omslag = het echte break-even-punt.
+
+    omslag = el_tarief_manager / brandstofprijs  en  gewenst = uurprijs / gas_kWh
+    =>  brandstofprijs = el_tarief_manager * gas_kWh / uurprijs
+    """
     p_cheap = percentile(list(prices.values()), P_CHEAP)
     p_peak = percentile(list(prices.values()), P_PEAK)
-    if price_now <= p_cheap:
-        kind, target = "cheap", OMSLAG_CHEAP
-    elif price_now >= p_peak:
-        kind, target = "peak", OMSLAG_PEAK
+    kind = "cheap" if price_now <= p_cheap else "peak" if price_now >= p_peak else "normal"
+    if price_now > 0.001:
+        omslag = min(max(price_now / GAS_EUR_PER_KWH, OMSLOG_MIN), OMSLOG_MAX)
     else:
-        kind, target = "normal", OMSLAG_NORMAL
-    fuel = min(max(el_eur / target, FUEL_MIN_EUR), FUEL_MAX_EUR)
-    return kind, target, p_cheap, p_peak, fuel
+        omslag = OMSLOG_MAX          # negatieve/rare prijs: gas zo ongunstig mogelijk
+    fuel = min(max(el_eur / omslag, FUEL_MIN_EUR), FUEL_MAX_EUR)
+    return kind, round(omslag, 3), p_cheap, p_peak, fuel
 
 
 def main():
@@ -163,11 +178,22 @@ def main():
 
     price_now = hourly.get(now.hour, hourly[max(hourly)])
 
+    last = {}
+    if STATE.exists():
+        try:
+            last = json.loads(STATE.read_text())
+        except Exception:  # noqa: BLE001
+            last = {}
+
+    # Het stroomtarief dat de manager hanteert is de teller in de verhouding.
+    # Bus even stil? Dan de laatst bekende waarde, anders de veldwaarde.
     el_raw = mqtt_sub(TOPIC_EL, wait=8)
     try:
-        el_eur = float(el_raw) / 100.0 if el_raw else FALLBACK_EL_EUR
+        el_eur = float(el_raw) / 100.0 if el_raw else None
     except ValueError:
-        el_eur = FALLBACK_EL_EUR
+        el_eur = None
+    if not el_eur or el_eur <= 0:
+        el_eur = float(last.get("el_eur") or FALLBACK_EL_EUR)
 
     kind, target, p_cheap, p_peak, fuel = decide(price_now, hourly, el_eur)
     payload = "E3D001F%04X" % round(fuel * 10000)
@@ -181,12 +207,6 @@ def main():
     dev_k = deviation_k(outside_c)
     dev_payload = deviation_payload(dev_k)
 
-    last = {}
-    if STATE.exists():
-        try:
-            last = json.loads(STATE.read_text())
-        except Exception:  # noqa: BLE001
-            last = {}
     age_min = (time.time() - last.get("ts", 0)) / 60.0
     changed = last.get("payload") != payload
 
@@ -221,7 +241,7 @@ def main():
     if sent:
         last = {"payload": payload, "dev_payload": dev_payload,
                 "ts": time.time(), "fuel_eur": round(fuel, 4),
-                "deviation_k": dev_k}
+                "deviation_k": dev_k, "el_eur": round(el_eur, 4)}
         STATE.write_text(json.dumps(last))
 
     # dead-man's switch: Kuma 'Daikin prijsbrug' (#28); stilte = alarm
