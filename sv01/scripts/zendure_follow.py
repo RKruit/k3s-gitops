@@ -134,6 +134,11 @@ DISCHARGE_THR_STEPS = (
     # (0,53), 13:00 (0,53) en 15:00 (0,57) blijven idle. Vervalt na 26-11.
     # Flat-gate: 0,58 - c_thr 0,36 = 0,22 -> geen opener nodig.
     ("2026-11-26", 0, 0.58),
+    # Robert 28-11-2026 (19:30): morgen (zo 29-11) ontlaadrempel 0,42 — alleen
+    # 17:00/20:00 (0,42) en 18:00/19:00 (0,43) vuren; 15:00 (0,38), 16:00 en
+    # 21:00 (0,40), 22:00 (0,39) blijven idle. Vervalt na 29-11.
+    # Flat-gate: 0,42 - c_thr 0,32 = 0,10 -> geen opener nodig.
+    ("2026-11-29", 0, 0.42),
 )
 # One-day CHARGE-threshold override (Robert 11-11-2026 ~22:00 'de laadrempel
 # staat wat hoog voor de rest van de dag; kijk ook naar morgen'): vanavond
