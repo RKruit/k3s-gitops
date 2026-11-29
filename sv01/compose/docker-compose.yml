@@ -32,10 +32,13 @@ services:
     env_file: /srv/sv01-secrets/authelia.env
     # Tweede config-bestand = OIDC-provider-blok (jwks + clients), buiten git:
     # /srv/sv01-secrets/authelia-oidc.yml (conventie: secrets niet in de repo)
-    command: ["--config", "/config/configuration.yml", "--config", "/config/authelia-oidc.yml"]
+    # Config-map wordt als GEHELE map bind-mounted (niet per bestand): een
+    # per-bestand-bind blijft aan de oude inode hangen zodra git/een editor het
+    # bestand vervangt, waardoor Authelia na een edit maanden met oude inhoud
+    # bleef draaien. /config zelf = named volume (sqlite db).
+    command: ["--config", "/config/authelia/configuration.yml", "--config", "/config/authelia-oidc.yml"]
     volumes:
-      - ./authelia/configuration.yml:/config/configuration.yml:ro
-      - ./authelia/users_database.yml:/config/users_database.yml:ro
+      - ./authelia:/config/authelia:ro
       - /srv/sv01-secrets/authelia-oidc.yml:/config/authelia-oidc.yml:ro
       - authelia-data:/config
     ports:

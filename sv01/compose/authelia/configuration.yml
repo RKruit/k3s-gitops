@@ -8,7 +8,7 @@ authentication_backend:
   file:
     # 1 account, beheerd in dit git-bestand. Wachtwoord-wijziging = nieuwe
     # argon2-hash genereren + edit + sync (zie users_database.yml-hoofdcomment).
-    path: '/config/users_database.yml'
+    path: '/config/authelia/users_database.yml'
   # Geen SMTP in dit lab: password-reset/-change uit (hash wordt in de repo
   # gewisseld).
   password_reset:
