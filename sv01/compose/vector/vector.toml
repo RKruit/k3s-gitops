@@ -1,0 +1,34 @@
+# Vector-collector: docker-logs (json-file) -> VictoriaLogs (jsonline).
+#
+# Waarom Vector en niet de docker-journald-driver: json-file blijft de bron
+# (docker logs / de triage-agent werken daarop), en Vector leest via de
+# docker-API zodat elke regel zijn containerNAAM meekrijgt i.p.v. een id.
+data_dir = "/var/lib/vector"
+
+[sources.docker_logs]
+type = "docker_logs"
+docker_host = "unix:///var/run/docker.sock"
+# docker_logs streamt vanaf "nu" en bewaart zijn checkpoint in data_dir onder
+# /var/lib/vector: een herstart leest oude logs dus niet opnieuw in.
+
+[transforms.to_vl]
+type = "remap"
+inputs = ["docker_logs"]
+source = '''
+.container = if is_string(.container_name) && .container_name != "" { .container_name } else { .container_id }
+.stream = if is_string(.stream) { .stream } else { "stdout" }
+.ts = if is_string(.timestamp) { .timestamp } else { now() }
+. = {"_msg": to_string(.message) ?? "", "container": .container, "stream": .stream, "_time": .ts}
+'''
+
+[sinks.victoria_logs]
+type = "http"
+inputs = ["to_vl"]
+uri = "http://victoria-logs:9428/insert/jsonline?_stream_fields=container,stream&_msg_field=_msg&_time_field=_time"
+method = "post"
+compression = "gzip"
+encoding.codec = "json"
+framing.method = "newline_delimited"
+batch.max_events = 500
+batch.timeout_secs = 3
+request.timeout_secs = 15

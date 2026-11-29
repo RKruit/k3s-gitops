@@ -22,6 +22,10 @@ MONITORS = [
     dict(COMMON, type="http", name="Todo-app", url="https://todo.oostrandpark.com/healthz"),
     dict(COMMON, type="http", name="Beszel hub", url="https://beszel.oostrandpark.com/"),
     dict(COMMON, type="http", name="Docs site", url="https://docs.oostrandpark.com/"),
+    # Log-zoeker (29-11-2026): loopback-only, dus een host-net check zoals
+    # Kuma zelf ook draait.
+    dict(COMMON, type="keyword", name="VictoriaLogs", url="http://127.0.0.1:9428/health",
+         keyword="OK"),
     dict(COMMON, type="http", name="Homepage", url="https://homepage.oostrandpark.com/"),
     # create AFTER Robert's unbound entry for the hostname (Kuma resolves
     # via unbound; runs only when the script below is executed on purpose)

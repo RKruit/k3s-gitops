@@ -38,6 +38,8 @@ Robert's standing preference: **persistent data belongs on NFS** — default to 
 | `grafana-data` | `grafana-data` | Grafana sqlite (dashboards live in git; sqlite-on-NFS same precedent as kuma) |
 | `vm-data` | `vm-data` | VictoriaMetrics TSDB — watch item on NFS (see [grafana](../services/grafana.md)) |
 | `beszel-socket` | *(local — not NFS)* | unix socket, must be a local FS |
+| `vlogs-data` | *(local — not NFS)* | VictoriaLogs: append-heavy writes + merges belong next to the source (14 d / 3 GiB cap) |
+| `vector-data` | *(local — not NFS)* | Vector checkpoints, regenerable |
 
 ## Creating a new NFS dir safely
 

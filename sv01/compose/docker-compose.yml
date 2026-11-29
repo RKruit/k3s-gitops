@@ -674,6 +674,51 @@ services:
   # port. Dashboards + datasource provisioned from sv01/compose/grafana/.
   # Both databases on NFS per convention (kuma already proves sqlite-on-NFS
   # fine at this write rate; watch VM logs — NFS is not VM's favorite FS).
+  # --- Log-zoeker (29-11-2026, Robert): VictoriaLogs + Vector -----------------
+  # Loopback-only (:9428) — de UI is Grafana, er komt geen Caddy-route bij.
+  # Data bewust LOKAAL (/srv/sv01-local/vlogs), niet NFS: append-heavy
+  # schrijfpatroon + merges horen naast de bron, niet over het netwerk.
+  # Retentie 14 dagen met een harde schijfcap van 3 GiB.
+  victoria-logs:
+    image: victoriametrics/victoria-logs:latest
+    container_name: sv01-victoria-logs
+    restart: unless-stopped
+    logging: *default-logging
+    labels:
+      diun.enable: "true"
+    command:
+      - "-storageDataPath=/vlogs"
+      - "-retentionPeriod=14d"
+      - "-retention.maxDiskSpaceUsageBytes=3GiB"
+      - "-httpListenAddr=:9428"
+    ports:
+      - "127.0.0.1:9428:9428"
+    volumes:
+      - vlogs-data:/vlogs
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-version"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  # Collector: leest docker-logs via de docker-API (containerNAAM per regel) en
+  # duwt ze als jsonline naar VictoriaLogs. read_from=end + checkpoint in
+  # vector-data: een herstart leest de oude logs niet opnieuw in.
+  vector:
+    image: timberio/vector:0.49.0-alpine
+    container_name: sv01-vector
+    restart: unless-stopped
+    logging: *default-logging
+    labels:
+      diun.enable: "true"
+    depends_on:
+      - victoria-logs
+    volumes:
+      - ./vector/vector.toml:/etc/vector/vector.toml:ro
+      - vector-data:/var/lib/vector
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: ["--config", "/etc/vector/vector.toml"]
+
   victoria-metrics:
     image: victoriametrics/victoria-metrics:latest
     container_name: sv01-victoria-metrics
@@ -703,11 +748,16 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_SERVER_ROOT_URL: https://grafana.oostrandpark.com
+      # VictoriaLogs-datasource zit niet in Grafana's core: plugin bij start
+      # installeren (idempotent — al aanwezig = overslaan). Bestanden landen in
+      # het grafana-data volume.
+      GF_INSTALL_PLUGINS: victoriametrics-logs-datasource
       TZ: Europe/Amsterdam
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./grafana/dashboards-logs:/var/lib/grafana/dashboards-logs:ro
     logging:
       driver: json-file
       options:
@@ -891,6 +941,16 @@ volumes:
       type: nfs4
       o: addr=192.168.1.2,rw,hard,timeo=600
       device: ":/volume1/k8sv2/frigate-media"
+
+  # Log-zoeker: VictoriaLogs-data LOKAAL (append-heavy, merges) i.p.v. NFS;
+  # Vector-checkpoints mogen weg zijn (dan leest hij alleen nieuwe regels).
+  vlogs-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/sv01-local/vlogs
+  vector-data:
 
   # socket tussen beszel-hub en agent — NIET op NFS (unix socket)
   beszel-socket:
