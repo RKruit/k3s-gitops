@@ -65,6 +65,9 @@ services:
       - /srv/sv01-secrets/authelia.env
       - /srv/sv01-secrets/authelia-admin.env
     environment:
+      # hash via FILE: een $argon2-hash in env_file/compose wordt door Compose
+      # geïnterpoleerd en verminkt ($ -> leeg), dus niet via ADMIN_PASSWORD_HASH.
+      ADMIN_PASSWORD_HASH_FILE: '/run/secrets/authelia-admin-hash'
       AUTHELIA_CONFIG_DIR: '/config'
       AUTHELIA_CONFIG_FILE: 'configuration.yml'
       AUTHELIA_USERS_FILE: 'users_database.yml'
@@ -76,6 +79,7 @@ services:
     volumes:
       - ./authelia:/config
       - authelia-admin-data:/data
+      - /srv/sv01-secrets/authelia-admin-hash.txt:/run/secrets/authelia-admin-hash:ro
     ports:
       - '192.168.1.10:9092:8080'
     logging:
