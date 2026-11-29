@@ -1,7 +1,16 @@
+# Standaard log-rotatie voor elke service (10 MB x 3 per container). Services met eigen
+# behoeften (hermes: 20m) overschrijven dit met hun eigen logging-blok.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   bridge:
     build: ./bridge
     container_name: sv01-homey-bridge
+    logging: *default-logging
     restart: unless-stopped
     environment:
       MQTT_HOST: 192.168.1.10
@@ -13,6 +22,7 @@ services:
   logic:
     build: ./logic
     container_name: sv01-homey-logic
+    logging: *default-logging
     restart: unless-stopped
     environment:
       MQTT_HOST: 192.168.1.10

@@ -1,8 +1,17 @@
+# Standaard log-rotatie voor elke service (10 MB x 3 per container). Services met eigen
+# behoeften (hermes: 20m) overschrijven dit met hun eigen logging-blok.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   caddy:
     build: .
     image: sv01-caddy-dns
     container_name: sv01-caddy
+    logging: *default-logging
     environment:
       CF_API_TOKEN: ${CF_API_TOKEN}
     restart: unless-stopped
@@ -91,6 +100,7 @@ services:
   todo-app:
     image: ghcr.io/rkruit/todo-app:latest
     container_name: sv01-todo-app
+    logging: *default-logging
     restart: unless-stopped
     labels:
       autoheal: "true"
@@ -103,6 +113,7 @@ services:
   mongo:
     image: mongo:9.0
     container_name: sv01-komodo-mongo
+    logging: *default-logging
     # uid 999 = image's `mongodb` user; db files are already 999-owned.
     # Started as non-root the official entrypoint skips its `gosu` branch —
     # that step spins (sched_yield, 100% CPU, mongod never boots) under the
@@ -123,6 +134,7 @@ services:
   core:
     image: ghcr.io/moghtech/komodo-core:${COMPOSE_KOMODO_IMAGE_TAG:-2}
     container_name: sv01-komodo-core
+    logging: *default-logging
     init: true
     restart: unless-stopped
     depends_on:
@@ -141,6 +153,7 @@ services:
   periphery:
     image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_KOMODO_IMAGE_TAG:-2}
     container_name: sv01-komodo-periphery
+    logging: *default-logging
     init: true
     restart: unless-stopped
     depends_on:
@@ -297,6 +310,7 @@ services:
   docs:
     image: ghcr.io/squidfunk/mkdocs-material:9
     container_name: sv01-docs
+    logging: *default-logging
     restart: unless-stopped
     command: ["serve", "--dev-addr", "0.0.0.0:8000"]
     healthcheck:
@@ -317,6 +331,7 @@ services:
   homepage:
     image: ghcr.io/gethomepage/homepage:latest
     container_name: sv01-homepage
+    logging: *default-logging
     restart: unless-stopped
     labels:
       autoheal: "true"
@@ -333,6 +348,7 @@ services:
   it-tools:
     image: corentinth/it-tools:latest
     container_name: sv01-it-tools
+    logging: *default-logging
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider -T 3 http://127.0.0.1:80/ || exit 1"]
