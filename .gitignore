@@ -2,3 +2,5 @@ site/
 .cache/
 .venv-docs/
 __pycache__/
+# backups van de Authelia Admin-UI (data, niet in git)
+sv01/compose/authelia/backups/

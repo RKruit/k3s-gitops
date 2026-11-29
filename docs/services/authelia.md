@@ -17,6 +17,20 @@ related: [services/caddy.md, runbooks/caddy-new-site.md, services/uptime-kuma.md
 | Password hash | `users_database.yml` (argon2id, regenerate via `authelia crypto hash generate argon2`) |
 | Storage | local volume `authelia-data` on purpose — sqlite + network storage = locking-corruption risk (same call as Komodo's mongo) |
 | Sessions | in-memory — **a restart of sv01-authelia means every client re-logs once**; no Redis on purpose |
+| Admin UI | http://192.168.1.10:9092 (LAN only, community PoC — see below) |
+
+## Admin UI (community PoC, LAN only)
+
+`romekd/authelia-admin` (github.com/ShlomiD83/Authelia-Admin) — a web UI over the *file* backend: users, passwords (argon2id), `configuration.yml` with validation + diff, backups, 2FA reset. Deliberately **not** behind Caddy/SSO: this panel rewrites the SSO config itself, so a broken login must never lock you out of the fix.
+
+- Container `sv01-authelia-admin`, image `romekd/authelia-admin:latest`, published on `192.168.1.10:9092` only.
+- Mounts `sv01/compose/authelia` **read-write** at `/config` (that folder is the git checkout) and a small volume `authelia-admin-data` at `/data` for the audit log and admin passkeys.
+- Admin credentials: `/srv/sv01-secrets/authelia-admin.env` (`ADMIN_USER`, `SECRET_KEY`); the password hash is in `/srv/sv01-secrets/authelia-admin-hash.txt` because **Compose interpolates `$` in `env_file` values** and mangles a raw argon2 hash — pass it via `ADMIN_PASSWORD_HASH_FILE`.
+- Data written by the app: `backups/` inside the config folder is gitignored; the app rewrites `users_database.yml` in its own canonical form (comments are dropped on save).
+- **Git discipline:** an edit in the UI only lands in the working tree. Commit and push it — the timer/sync service does `git pull --ff-only`, so an uncommitted local edit is what breaks the sync.
+- `authentication_backend.file.watch: true` in `configuration.yml` makes a saved user/hash effective immediately (verified: a user created in the UI could log in at the portal without a restart, and was rejected again right after deletion).
+- The config editor may report missing secrets (jwks/OIDC) because the OIDC provider block lives outside git and is not mounted here — "Save anyway" is fine for non-OIDC edits.
+- 2FA resets / DB backups need the sqlite file, which lives in the `authelia-data` volume and is not mounted into this container — those two features are not wired up in this PoC.
 
 ## How protection works
 
@@ -48,9 +62,13 @@ Configured on 2026-10-27 for Beszel's login button; Komodo can follow the same p
 
   ```bash
   sudo docker run --rm --env-file /srv/sv01-secrets/authelia.env \
-    -v /opt/sv01-config/sv01/compose/authelia/configuration.yml:/config/configuration.yml:ro \
-    authelia/authelia:4.39.28 authelia validate-config
+    -v /opt/sv01-config/sv01/compose/authelia:/config/authelia:ro \
+    -v /srv/sv01-secrets/authelia-oidc.yml:/config/authelia-oidc.yml:ro \
+    authelia/authelia:4.39.28 authelia validate-config \
+    --config /config/authelia/configuration.yml --config /config/authelia-oidc.yml
   ```
+
+- **Config mounts:** the whole `authelia/` folder is bind-mounted at `/config/authelia` (not per file). Per-file binds stay attached to the old inode when git or an editor replaces the file, so the container kept reading a stale copy for weeks.
 
 - **Password change**: `authelia crypto hash generate argon2` → swap the hash in `users_database.yml`, update the env-file comment, push.
 - Health endpoint (no login): `https://auth.oostrandpark.com/api/health` — that is also the Kuma monitor target.
