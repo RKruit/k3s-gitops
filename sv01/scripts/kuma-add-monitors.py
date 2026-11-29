@@ -74,7 +74,10 @@ MONITORS = [
     #   prijsbrug: schrijft elke 5 min -> 5 min x 12 = alarm na ~1 uur
     # De pushtoken wordt door Kuma bij het aanmaken gegenereerd; hij staat na
     # de run in /srv/sv01-secrets/kuma-push.env (zie kuma_push_tokens.py).
-    dict(COMMON, type="push", name="Hermes back-up", interval=3600, maxretries=26,
+    # interval 86400 + 1 retry van 1 uur: de back-up loopt één keer per dag, dus
+    # een uur tolerantie en alarm ~25 uur na de laatste ping. (Stond op 3600/26 →
+    # de monitor hing 23 uur per dag op 'pending' en gaf 4% 24h-uptime.)
+    dict(COMMON, type="push", name="Hermes back-up", interval=86400, maxretries=1,
          retryInterval=3600,
          description="Elke nacht 03:30 een versleuteld archief. Geen ping binnen ~26 uur = back-up stilgevallen."),
     dict(COMMON, type="push", name="Daikin prijsbrug", interval=300, maxretries=12,
