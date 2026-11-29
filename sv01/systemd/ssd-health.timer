@@ -1,0 +1,12 @@
+[Unit]
+Description=ssd-health timer (dagelijks 04:40, na de image-update)
+
+[Timer]
+# 04:40 = ruim na de dagelijkse image-update (04:17 + jitter) en buiten de
+# 5-min-config-sync; Persistent=true haalt een gemiste run in na downtime.
+OnCalendar=*-*-* 04:40:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

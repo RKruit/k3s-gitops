@@ -1,0 +1,7 @@
+[Unit]
+Description=ssd-health: dagelijkse SMART-check /dev/sda -> Kuma push-monitor "SSD health"
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash /opt/sv01-config/sv01/scripts/ssd-health.sh

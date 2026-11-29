@@ -8,6 +8,7 @@ Verplicht in elke monitor-payload: conditions: [] + accepted_statuscodes.
 sv02 bewust NIET in de set; alleen uitbreiden op Roberts verzoek.
 """
 import json
+import random, re, string
 import subprocess, sys, time
 import socketio
 
@@ -76,6 +77,13 @@ MONITORS = [
     dict(COMMON, type="push", name="Daikin prijsbrug", interval=300, maxretries=12,
          retryInterval=300,
          description="daikin_price_bridge.py draait elke 5 minuten. Geen ping binnen ~1 uur = brug staat stil."),
+    # SSD-health (29-11-2026, Robert): ssd-health.sh leest dagelijks SMART en
+    # pusht levensduur/wear. Stilte = check loopt niet (2x24 u tolerantie);
+    # de drempel zelf komt als status=down binnen, dus geen aparte monitor.
+    dict(COMMON, type="push", name="SSD health", interval=86400, maxretries=2,
+         retryInterval=3600,
+         description="ssd-health.sh pusht dagelijks ~04:40 de SMART-levensduur van /dev/sda. "
+                     "Geen ping binnen ~2 dagen = de check staat stil; status=down = drempel gehaald."),
 ]
 
 
@@ -146,6 +154,24 @@ MONITORS.append(WAHA_SESSION)
 
 sio = socketio.Client()
 
+# De notificationList-push komt ALLEEN direct na login (getNotifications ackt in
+# 2.5.9 niet). Zonder listener zag de dedupe dus niets en maakte elke run een
+# nieuwe 'Hermes Webhook'-notificatie aan — op 29-11-2026 stonden er 9 naast
+# elkaar, dus 9 POSTs (en dus 9 agent-runs) per DOWN. Daarom hier registreren,
+# vóór connect.
+NOTIF_PUSH = {}
+
+
+@sio.on("notificationList")
+def _on_notification_list(data):
+    for n in data or []:
+        if isinstance(n, dict) and n.get("id") is not None:
+            try:
+                n["config_parsed"] = json.loads(n.get("config") or "{}")
+            except Exception:
+                n["config_parsed"] = {}
+            NOTIF_PUSH[n["id"]] = n
+
 
 @sio.event
 def connect():
@@ -188,7 +214,7 @@ WEBHOOK_NOTIFICATION = {
     "webhookURL": "http://127.0.0.1:8644/webhooks/kuma-alerts",
     "httpMethod": "post", "applyExisting": True, "isDefault": False,
 }
-notifs = fetch_notifications(sio)
+notifs = NOTIF_PUSH or fetch_notifications(sio)
 wh = next((n for n in notifs.values()
            if (n.get("config_parsed") or {}).get("type") == "webhook"
            and "webhooks/kuma-alerts" in json.dumps(n.get("config_parsed") or {})), None)
@@ -221,6 +247,45 @@ for mname in [m["name"] for m in MONITORS]:
         print("notif link", mname, "->", r, flush=True)
     except Exception as ex:
         print("notif link", mname, "ERR", ex, flush=True)
+
+# --- pushtokens voor push-monitors -------------------------------------
+# Kuma genereert de pushToken NIET bij een API-add (de UI doet dat
+# client-side); zonder token is een push-monitor dood. Hier idempotent
+# zetten + de ping-URL wegschrijven naar /srv/sv01-secrets/kuma-push.env
+# (buiten git, root:rkruit 640). Bestaande tokens worden nooit overschreven.
+PUSH_ENV = "/srv/sv01-secrets/kuma-push.env"
+
+
+def _token(n=32):
+    return "".join(random.choice(string.ascii_letters + string.digits) for _ in range(n))
+
+
+for m in MONITORS:
+    if m.get("type") != "push":
+        continue
+    mon = next((v for v in final.values() if v.get("name") == m["name"]), None)
+    if mon is None:
+        continue
+    try:
+        g = sio.call("getMonitor", (mon["id"],), timeout=10)
+        push_token = ((g or {}).get("monitor") or {}).get("pushToken") if isinstance(g, dict) else None
+    except Exception as ex:
+        print("getMonitor", m["name"], "ERR", ex, flush=True)
+        continue
+    if push_token:
+        continue  # al voorzien — nooit roteren vanaf hier
+    tok = _token()
+    mon["pushToken"] = tok
+    try:
+        r = sio.call("editMonitor", (mon,), timeout=15)
+    except Exception as ex:
+        print("pushToken", m["name"], "ERR", ex, flush=True)
+        continue
+    print("pushToken", m["name"], "->", r, flush=True)
+    key = "KUMA_PUSH_" + re.sub(r"[^A-Za-z0-9]+", "_", m["name"].upper()).strip("_") + "_URL"
+    line = f'{key}="http://127.0.0.1:3001/api/push/{tok}?status=up&msg=OK&ping="\n'
+    subprocess.run(["sudo", "tee", "-a", PUSH_ENV], input=line, text=True, capture_output=True)
+    print("  ping-URL opgeslagen in", PUSH_ENV, "als", key, flush=True)
 
 print("--- monitors:", sorted(final.keys()) if final else "(leeg)", flush=True)
 sio.disconnect()
