@@ -2,12 +2,12 @@
 title: EarnApp (Bright Data)
 type: service
 description: "acoilier/earnapp container of the Bright Data EarnApp Linux agent (passive income) in a hard sandbox on sv01, device identity on NFS; per-IP monthly model, IP-reputation gated."
-related: [services/proxyrack.md, services/honeygain.md, services/traffmonetizer.md, services/pawns.md, services/mystnodes.md, hosts/sv01.md, services/container-upkeep.md]
+related: [services/honeygain.md, services/traffmonetizer.md, services/pawns.md, services/mystnodes.md, hosts/sv01.md, services/container-upkeep.md]
 ---
 
 # EarnApp — Bright Data bandwidth sharing
 
-`acoilier/earnapp:latest` (community container, container `sv01-earnapp`) running the official **Bright Data EarnApp** Linux agent — the sixth bandwidth app next to [ProxyRack](proxyrack.md), [Honeygain](honeygain.md), [Traffmonetizer](traffmonetizer.md), [Pawns.app](pawns.md) and [MystNodes](mystnodes.md). Egress-only: no UI on sv01 — earnings live in the [EarnApp dashboard](https://earnapp.com/i/dashboard). Model (since Aug 2025): pays **by time, not per GB** — "up to $10/IP/month for US IPs, up to $5 elsewhere", demand-weighted. **$2.50 minimum** (PayPal/Wise) or $50 gift card — the lowest threshold in the class.
+`acoilier/earnapp:latest` (community container, container `sv01-earnapp`) running the official **Bright Data EarnApp** Linux agent — the fifth bandwidth app next to [Honeygain](honeygain.md), [Traffmonetizer](traffmonetizer.md), [Pawns.app](pawns.md) and [MystNodes](mystnodes.md). Egress-only: no UI on sv01 — earnings live in the [EarnApp dashboard](https://earnapp.com/i/dashboard). Model (since Aug 2025): pays **by time, not per GB** — "up to $10/IP/month for US IPs, up to $5 elsewhere", demand-weighted. **$2.50 minimum** (PayPal/Wise) or $50 gift card — the lowest threshold in the class.
 
 ## Vetting verdict (2026-11-04) — correction of the earlier board
 
