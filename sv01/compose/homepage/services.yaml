@@ -4,11 +4,6 @@
         href: https://todo.oostrandpark.com
         server: local
         container: sv01-todo-app
-    - Komodo:
-        icon: komodo.png
-        href: https://komodo.oostrandpark.com
-        server: local
-        container: sv01-komodo-core
     - Uptime Kuma:
         icon: uptime-kuma.png
         href: https://kuma.oostrandpark.com

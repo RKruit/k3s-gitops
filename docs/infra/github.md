@@ -37,7 +37,7 @@ Rules:
 | Secret | Use |
 |---|---|
 | `/srv/sv01-secrets/github.txt` | GitHub PAT — scopes `repo` + `write:packages` (HTTPS remote auth + tooling) |
-| `/srv/sv01-secrets/ghcr.txt` | `docker login ghcr.io` — pull auth for the private `ghcr.io/rkuit/todo-app:latest` image (Komodo periphery gets it via rkruit's `~/.docker` ro-mount) |
+| `/srv/sv01-secrets/ghcr.txt` | `docker login ghcr.io` — pull auth for the private `ghcr.io/rkuit/todo-app:latest` image |
 
 !!! warning "Hardening option"
     Today the working copy carries the PAT **twice in plaintext**: inside `.git/config`'s remote URL and in `~/.git-credentials`. Two easy improvements: (1) strip the token from the remote URL (`git remote set-url origin https://github.com/RKuit/k3s-gitops.git`) and let the credential store do auth, or (2) switch the working copy to the SSH remote like the applied clone. Not changed unilaterally — say the word and I'll do it. See also the [gitleaks TODO](secrets.md).

@@ -12,7 +12,7 @@ Config-as-code for a two-host homelab, managed in [RKruit/k3s-gitops](https://gi
 
 | Host | Address | Role |
 |---|---|---|
-| **sv01** | 192.168.1.10 | Docker Compose stack: Caddy, todo-app, Komodo, Hermes gateway, Kuma, Beszel, Authelia SSO, WAHA WhatsApp bridge. Also runs host-side: Ollama, Hindsight, Postgres. |
+| **sv01** | 192.168.1.10 | Docker Compose stack: Caddy, todo-app, Hermes gateway, Kuma, Beszel, Authelia SSO, WAHA WhatsApp bridge. Also runs host-side: Ollama, Hindsight, Postgres. |
 | **sv02** | sv02.oostrandpark.com | Docker Compose: Mosquitto 2.0, Caddy 2.8 (`sv02-docker.service`). |
 
 ## Deploy model
@@ -32,7 +32,6 @@ flowchart LR
     user["Clients (LAN)"] --> caddy
     subgraph sv01["sv01 (192.168.1.10) — docker project 'sv01'"]
         caddy["Caddy :80/443<br>DNS-01 (Cloudflare)"] --> todo["todo-app"]
-        caddy --> komodo["Komodo core :9120"]
         caddy --> kuma["Uptime Kuma :3001<br>(host-net)"]
         caddy --> beszel["Beszel :8090"]
         caddy --> docs_site["MkDocs :8000"]
@@ -58,7 +57,6 @@ flowchart LR
     homey -- "energy/live (local REST)" --> exp["homey-energy exporter<br>:8890 (host service)"]
     exp -- "energy.json" --> homepage
     todo --- v1[("NFS<br>/volume1/k8sv2")]
-    komodo --- v2[("Komodo volumes<br>(local: wiredTiger)")]
     kuma --- v3[("NFS kuma-data")]
     beszel --- v4[("NFS beszel-data")]
     waha --- v5[("NFS waha-data")]
@@ -97,7 +95,6 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`Caddy`](services/caddy.md) | Reverse proxy + TLS on sv01: custom cloudflare-DNS-01 image, route table, stale-mount and reload gotchas. |
 | [`Uptime Kuma`](services/uptime-kuma.md) | Health checks + Telegram alerts (Kuma v2.5.7, host-net :3001): design choices, monitor set, API gotchas. |
 | [`Beszel`](services/beszel.md) | Host & container metrics: hub/agent wiring, unix-socket mode, PocketBase quirks, superuser admin. |
-| [`Komodo`](services/komodo.md) | Komodo (mongo/core/periphery): API automation — and why it must never deploy the sv01 stack. |
 | [`todo-app`](services/todo-app.md) | Private GHCR image at todo.oostrandpark.com; NFS data continuity with the old k3s PVC dir, image update path. |
 | [`Hermes + egress`](services/hermes.md) | Hermes gateway + squid egress: full isolation (no route, public-web-only proxy), host Ollama via bridge gateway. |
 | [`WAHA (WhatsApp bridge)`](services/waha.md) | WAHA core bridge (NOWEB engine): loopback-only WhatsApp send API :3000 for the daily homelab report cronjob; NFS session storage, no Caddy route. |

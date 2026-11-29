@@ -109,78 +109,6 @@ services:
     volumes:
       - todo-data:/data
 
-  # --- Komodo (ArgoCD-vervanger) — mongo local i.v.m. wiredTiger-on-NFS-risico ---
-  mongo:
-    image: mongo:9.0
-    container_name: sv01-komodo-mongo
-    logging: *default-logging
-    # uid 999 = image's `mongodb` user; db files are already 999-owned.
-    # Started as non-root the official entrypoint skips its `gosu` branch —
-    # that step spins (sched_yield, 100% CPU, mongod never boots) under the
-    # docker-default AppArmor profile since the 2026-10-30 upgrade
-    # (apparmor 5.0.2 / kernel 7.0.0 / runc 1.4.0 + reboot).
-    user: "999:999"
-    labels:
-      komodo.skip:
-    command: ["mongod", "--quiet", "--wiredTigerCacheSizeGB", "0.25"]
-    restart: unless-stopped
-    volumes:
-      - komodo-mongo-data:/data/db
-      - komodo-mongo-config:/data/configdb
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${KOMODO_DATABASE_USERNAME}
-      MONGO_INITDB_ROOT_PASSWORD: ${KOMODO_DATABASE_PASSWORD}
-
-  core:
-    image: ghcr.io/moghtech/komodo-core:${COMPOSE_KOMODO_IMAGE_TAG:-2}
-    container_name: sv01-komodo-core
-    logging: *default-logging
-    init: true
-    restart: unless-stopped
-    depends_on:
-      - mongo
-    labels:
-      komodo.skip:
-    env_file: /etc/komodo/sv01-secrets/sv01.env
-    environment:
-      KOMODO_DATABASE_ADDRESS: mongo:27017
-      KOMODO_PERIPHERY_PUBLIC_KEY: file:/config/keys/periphery.pub
-    volumes:
-      - komodo-keys:/config/keys
-      - /srv/komodo-backups:/backups
-      - komodo-repo-cache:/repo-cache
-
-  periphery:
-    image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_KOMODO_IMAGE_TAG:-2}
-    container_name: sv01-komodo-periphery
-    logging: *default-logging
-    init: true
-    restart: unless-stopped
-    depends_on:
-      - core
-    labels:
-      komodo.skip:
-    env_file: /etc/komodo/sv01-secrets/sv01.env
-    environment:
-      PERIPHERY_CORE_ADDRESS: ws://core:9120
-      PERIPHERY_CORE_PUBLIC_KEYS: file:/config/keys/core.pub
-      PERIPHERY_PRIVATE_KEY: file:/config/keys/periphery.key
-      PERIPHERY_CONNECT_AS: Local
-      PERIPHERY_INCLUDE_DISK_MOUNTS: /etc/hostname
-    volumes:
-      - komodo-keys:/config/keys
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /proc:/proc
-      - /etc/komodo:/etc/komodo
-      # sync-timer stack zichtbaar voor Komodo-stacks (read-only)
-      - /opt/sv01-config:/etc/komodo/sv01-config:ro
-      # env-file voor Komodo-stack deploys (zelfde file als --env-file van de timer)
-      - /srv/sv01-secrets:/etc/komodo/sv01-secrets:ro
-      # ghcr.io-credentials voor auto-update checks op de privé todo-image
-      - /etc/komodo/periphery.config.toml:/config/config.toml:ro
-      # docker login van rkruit → compose pull authenticeert tegen ghcr (privé todo-image)
-      - /home/rkruit/.docker:/root/.docker:ro
-
   # --- Hermes-agent (Telegram-bots voor externe gebruikers) ---
   # Volledig geïsoleerd: geen host-mounts behalve de NFS-datadir, geen docker-socket,
   # geen gepubliceerde poorten. Hermes draait op het interne netwerk (geen default
@@ -873,10 +801,6 @@ volumes:
 
   caddy-data:
   caddy-config:
-  komodo-keys:
-  komodo-repo-cache:
-  komodo-mongo-data:
-  komodo-mongo-config:
   todo-data:
     driver: local
     driver_opts:
@@ -932,7 +856,7 @@ volumes:
   # MystNodes identity/keystore + node-database — bewust LOKAAL (geen NFS):
   # de node gebruikt bbolt, dat de DB via mmap leest; op NFS gaf dat na een
   # paar dagen een SIGBUS-crash (22-11-2026, Go fatal error in bbolt.Cursor).
-  # Zelfde klasse als de lokale mongo-volume van Komodo. Oude NFS-datadir
+  # Zelfde klasse als een mmap-database (bbolt, WiredTiger). Oude NFS-datadir
   # (k8sv2/myst-data) blijft als backup staan en wordt niet meer gemount.
   myst-data-local:
     driver: local

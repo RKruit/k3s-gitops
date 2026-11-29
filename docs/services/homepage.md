@@ -19,7 +19,7 @@ related: [services/uptime-kuma.md, runbooks/kuma-monitor.md]
 
 ## Kuma status page
 
-- Public: https://kuma.oostrandpark.com/status/sv01 — group `Sites` with all HTTP site monitors (Komodo, Todo, Beszel, Kuma, Docs, Homepage, IT-Tools).
+- Public: https://kuma.oostrandpark.com/status/sv01 — group `Sites` with all HTTP site monitors (Todo, Beszel, Kuma, Docs, Homepage, IT-Tools).
 - Create/update: `sv01/scripts/kuma-add-status-page.py` (idempotent: `addStatusPage` if the slug is missing, then `saveStatusPage`). `saveStatusPage` REPLACES the groups/monitors on the page — add new site monitors here and re-run the script.
 - Run: `/home/rkruit/.hermes/venvs/monitoring/bin/python3 sv01/scripts/kuma-add-status-page.py` (reads `/srv/sv01-secrets/kuma-admin.env` via sudo).
 - Homepage widget fields: `url` + `slug`; the page shows up/down/uptime/incident.

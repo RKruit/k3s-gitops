@@ -27,7 +27,6 @@ related: [services/caddy.md, services/hermes.md, hosts/sv02.md]
 | Hostname | → | Upstream |
 |---|---|---|
 | todo.oostrandpark.com | 192.168.1.10 | todo-app:80 |
-| komodo.oostrandpark.com | 192.168.1.10 | core:9120 |
 | kuma.oostrandpark.com | 192.168.1.10 | :3001 (host-net) |
 | beszel.oostrandpark.com | 192.168.1.10 | beszel:8090 |
 | grafana.oostrandpark.com | 192.168.1.10 | grafana:3000 (energy dashboards) |

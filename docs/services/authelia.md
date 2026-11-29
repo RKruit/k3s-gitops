@@ -15,7 +15,7 @@ related: [services/caddy.md, runbooks/caddy-new-site.md, services/uptime-kuma.md
 | Config | `sv01/compose/authelia/configuration.yml` + `users_database.yml` (git) |
 | Secrets | `/srv/sv01-secrets/authelia.env` (`AUTHELIA_*`; the rkruit password lives here as a comment) |
 | Password hash | `users_database.yml` (argon2id, regenerate via `authelia crypto hash generate argon2`) |
-| Storage | local volume `authelia-data` on purpose — sqlite + network storage = locking-corruption risk (same call as Komodo's mongo) |
+| Storage | local volume `authelia-data` on purpose — sqlite + network storage = locking-corruption risk |
 | Sessions | in-memory — **a restart of sv01-authelia means every client re-logs once**; no Redis on purpose |
 | Admin UI | https://authelia.oostrandpark.com (LAN, achter SSO) — break-glass: http://192.168.1.10:9092 |
 
@@ -46,11 +46,11 @@ Two ways in, on purpose:
 
 ## Uptime Kuma rides through
 
-Kuma's hostname-monitors (Komodo, todo, beszel, docs, homepage, it-tools) run host-net from 192.168.1.10. Caddy forwards the real client IP as `X-Forwarded-For`, Authelia honors it, and an ACL rule (`domain_regex: '\.oostrandpark\.com$'` + `networks: ['192.168.1.10']` + `bypass`) lets those checks through unauthenticated. Verified in a smoke test: XFF=192.168.1.10 → 200 (bypass), without XFF → 302 to the portal. Rogue XFF presented directly to the raw :9091 LAN port yields at most an empty 200 from the authz endpoint (no app response), and the portal itself stays password-gated.
+Kuma's hostname-monitors (todo, beszel, docs, homepage, it-tools) run host-net from 192.168.1.10. Caddy forwards the real client IP as `X-Forwarded-For`, Authelia honors it, and an ACL rule (`domain_regex: '\.oostrandpark\.com$'` + `networks: ['192.168.1.10']` + `bypass`) lets those checks through unauthenticated. Verified in a smoke test: XFF=192.168.1.10 → 200 (bypass), without XFF → 302 to the portal. Rogue XFF presented directly to the raw :9091 LAN port yields at most an empty 200 from the authz endpoint (no app response), and the portal itself stays password-gated.
 
 ## OIDC — live (Beszel uses it)
 
-Configured on 2026-10-27 for Beszel's login button; Komodo can follow the same pattern later.
+Configured on 2026-10-27 for Beszel's login button. (Komodo used the same pattern until it was removed on 2026-11-29.)
 
 - The provider block (`jwks` + `clients`) deliberately sits **outside git**: `/srv/sv01-secrets/authelia-oidc.yml`, bind-mounted read-only and loaded as a second `--config` file (compose `command`).
 - `jwks` = RSA-2048 RS256 key (key_id `sv01rsa`). Validation confirmed 4.39 requires an explicit `jwks` **and** at least one real client — no auto-generated JWKS.
@@ -58,7 +58,7 @@ Configured on 2026-10-27 for Beszel's login button; Komodo can follow the same p
 - `client_secret` is stored argon2-hashed (4.39 warns on plaintext); the plaintext for the app side lives in `/srv/sv01-secrets/beszel-oidc-client.env`.
 - Client `beszel`: redirect URI `https://beszel.oostrandpark.com/api/oauth2-redirect`, scopes `openid profile email`, policy one_factor.
 - Smoke check: `curl https://auth.oostrandpark.com/.well-known/openid-configuration` (unauthenticated).
-- Clients live: `beszel` (redirect `https://beszel.oostrandpark.com/api/oauth2-redirect`, popup flow) and `komodo` (redirect `https://komodo.oostrandpark.com/auth/oidc/callback`, full-page redirect with auto-redirect on login).
+- Client live: `beszel` (redirect `https://beszel.oostrandpark.com/api/oauth2-redirect`, popup flow). Komodo's client was removed together with the service on 2026-11-29.
 - `consent_mode: 'implicit'` on the client means no portal prompt: with a live session the authz endpoint 302s straight to the redirect URI (an `explicit` client shows an interactive consent page instead). Probe gotcha: the `state` parameter must be ≥ 8 chars or Authelia rejects it as too weak.
 
 ## Ops

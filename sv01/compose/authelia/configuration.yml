@@ -46,7 +46,7 @@ session:
       remember_me: '720h'
 
 # SQLite op een LOKAAL named volume — bewust NIET op NFS: sqlite+NetFS =
-# locking-corruptierisico (zelfde conventie als Komodo-mongo).
+# locking-corruptierisico.
 storage:
   local:
     path: '/config/db.sqlite3'
@@ -58,8 +58,8 @@ notifier:
   filesystem:
     filename: '/config/notification.txt'
 
-# OIDC-provider: ACTIEF sinds 2026-10-27 (Beszel gekoppeld; Komodo kan later
-# volgens hetzelfde patroon). Provider-blok (jwks + clients) staat bewust
+# OIDC-provider: ACTIEF sinds 2026-10-27 (client: Beszel). Provider-blok
+# (jwks + clients) staat bewust
 # BUITEN git in /srv/sv01-secrets/authelia-oidc.yml en wordt als tweede
 # --config bestand geladen (zie docker-compose). hmac-secret via
 # AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET (env-test bewees: dubbele

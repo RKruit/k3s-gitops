@@ -49,7 +49,6 @@ nav:
       - Caddy: services/caddy.md
       - Uptime Kuma: services/uptime-kuma.md
       - Beszel: services/beszel.md
-      - Komodo: services/komodo.md
       - todo-app: services/todo-app.md
       - Hermes + egress: services/hermes.md
       - WAHA (WhatsApp bridge): services/waha.md

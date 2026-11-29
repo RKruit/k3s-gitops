@@ -29,7 +29,6 @@ tls {
 | Hostname | Upstream | Why this upstream |
 |---|---|---|
 | todo.oostrandpark.com | `todo-app:80` | same docker network |
-| komodo.oostrandpark.com | `core:9120` | same docker network |
 | kuma.oostrandpark.com | `192.168.1.10:3001` | Kuma runs host-net |
 | beszel.oostrandpark.com | `beszel:8090` | same docker network |
 | docs.oostrandpark.com | `docs:8000` | this docs site |

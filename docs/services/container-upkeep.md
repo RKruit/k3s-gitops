@@ -50,7 +50,7 @@ with its own role — updating, restarting, reporting:
 - Watching is **opt-in**: container-label `diun.enable=true` is set on
   uptime-kuma, homepage, it-tools, beszel(+agent), docs, hermes, diun and
   autoheal itself. `todo-app` (private ghcr) and the pinned images (mongo
-  `9.0`, komodo `:2` via env, squid pinned) are deliberately not.
+  `9.0`, squid pinned) are deliberately not.
 - Notifications go via the Telegram bot `hermes_opark_bot` to chat 7049024558
   (same bot as the Kuma alerts); token + chat-id in `/srv/sv01-secrets/diun.env`
   (`DIUN_NOTIF_TELEGRAM_TOKEN` / `DIUN_NOTIF_TELEGRAM_CHATIDS`), not in git.

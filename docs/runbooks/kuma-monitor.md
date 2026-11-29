@@ -39,4 +39,4 @@ python3 -m venv ~/.hermes/venvs/monitoring
 
 - Success shows as immediate up/down beats (60 s interval) in the UI or via the socket API.
 - Ground truth: the sqlite DB on NFS — copy `kuma.db` + `-wal` + `-shm` first, then inspect the copy.
-- HTTP/keyword monitors also exist for containers with a web UI; the script's monitor set: komodo, todo-app, beszel, kuma-self, hindsight, ollama, pg0.
+- HTTP/keyword monitors also exist for containers with a web UI; the script's monitor set: todo-app, beszel, kuma-self, hindsight, ollama, pg0.

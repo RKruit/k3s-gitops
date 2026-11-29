@@ -13,10 +13,9 @@ Secrets live **outside git**, on each host. This page lists **paths only** — n
 
 | File | Contains | Consumed by |
 |---|---|---|
-| `sv01.env` | CF_API_TOKEN, Komodo DB creds, BESZEL_KEY/TOKEN, GRAFANA_ADMIN_PASSWORD | sync unit `--env-file`, compose env_file (periphery: symlinked as `/etc/komodo/sv01-secrets/sv01.env`) |
+| `sv01.env` | CF_API_TOKEN, BESZEL_KEY/TOKEN, GRAFANA_ADMIN_PASSWORD | sync unit `--env-file`, compose env_file |
 | `kuma-admin.env` | Uptime Kuma admin login (`hermes-monitoring`) | Kuma API scripts |
 | `beszel-admin.env` | Beszel UI + superuser login | hub CLI/automation |
-| `komodo-api.env` | Komodo API key + secret (admin) | resource API calls |
 | `ghcr.txt` | GHCR docker login | `docker login` for private todo-image pulls — [GitHub](github.md) |
 | `github.txt` | GitHub PAT (scopes `repo`, `write:packages`) | working-copy HTTPS remote + tooling — [GitHub](github.md) |
 | `waha.env` | WAHA API key + dashboard login + report chat target | WAHA container env + the daily-report cronjob |

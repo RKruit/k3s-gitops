@@ -19,7 +19,6 @@ COMMON = {
 }
 
 MONITORS = [
-    dict(COMMON, type="http", name="Komodo UI", url="https://komodo.oostrandpark.com/"),
     dict(COMMON, type="http", name="Todo-app", url="https://todo.oostrandpark.com/healthz"),
     dict(COMMON, type="http", name="Beszel hub", url="https://beszel.oostrandpark.com/"),
     dict(COMMON, type="http", name="Docs site", url="https://docs.oostrandpark.com/"),
