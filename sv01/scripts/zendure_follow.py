@@ -148,6 +148,14 @@ DISCHARGE_THR_STEPS = (
 CHARGE_THR_STEPS = (
     ("2026-11-11", 22, 0.38),
 )
+# Eenmalige laadvensters (Robert 29-11-2026): (datum, ((van_uur, tot_uur, watt), ...)).
+# Binnen zo'n venster laadt de wet geforceerd met dat vermogen (trap-laden in
+# plaats van één vol uur), ongeacht de rang-keuze; buiten de vensters geldt de
+# normale wet. 30-11: 02-06 op 1200 W (uitsmeren over de vier goedkope uren,
+# 4 x ~20 ppt = 80 ppt van 10 naar 90%) en 23-24 weer vol 2400 W.
+CHARGE_WINDOWS = (
+    ("2026-11-30", ((2, 6, 1200.0), (23, 24, 2400.0))),
+)
 PRICE_STALE = 5400 # s: prices older than this -> treat as unknown (idle, safe)
 STATUS_DIR = "/var/lib/zendure-follow"
 
@@ -654,6 +662,18 @@ def price_regime(now_dt):
     if d_thr - c_thr < MIN_SPREAD:
         state["price_regime"] = "flat_day"
         return "idle"
+    # Eenmalige laadvensters (CHARGE_WINDOWS): geforceerd laden met een eigen
+    # vermogen, vóór de rang-keuze. Buiten een venster geldt weer IN_CAP.
+    state["charge_cap_w"] = IN_CAP
+    for _td, _wins in CHARGE_WINDOWS:
+        if str(now_dt.date()) == _td:
+            for _h0, _h1, _w in _wins:
+                if _h0 <= now_dt.hour < _h1:
+                    state["charge_cap_w"] = _w
+                    state["price_charge_thr"] = prices.get(now_dt.hour, c_thr)
+                    state["price_k"] = 0
+                    state["price_regime"] = "charge"
+                    return "charge"
     # Rang-keuze voor het laden (15-11-2026): de k goedkoopste resterende
     # uren die het doel nog halen; k uit de LIVE SoC. Urgentie-fallback: als
     # het doel in de resterende goedkope uren onbereikbaar dreigt, vullen de
@@ -775,10 +795,11 @@ def compute_target(p1, props, last_written, p_regime, p1_avg=None):
     surplus_charge = surplus_gate_eval(p1_avg, soc, props.get("outputHomePower") or 0)
 
     if p_regime == "charge" and soc < CHARGE_TARGET:
-        if lw_in == IN_CAP:
+        cap_c = state.get("charge_cap_w") or IN_CAP   # eenmalig laadvenster
+        if lw_in == cap_c:
             return None
         state["regime"] = "price-charge"
-        return 0, IN_CAP
+        return 0, cap_c
 
     if p_regime == "discharge" and soc > floor_pct:
         if surplus_charge:
