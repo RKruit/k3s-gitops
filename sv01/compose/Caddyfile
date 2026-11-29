@@ -115,3 +115,15 @@ auth.oostrandpark.com {
 	}
 	reverse_proxy authelia:9091
 }
+
+# Authelia Admin-UI (2026-11-29): community-beheerpaneel (users + config).
+# WEL achter de SSO-muur — het is publiek bereikbaar, dus een tweede slot naast
+# de eigen admin-login. Break-glass blijft de LAN-poort 192.168.1.10:9092, die
+# buiten Caddy/SSO om werkt (nodig als een config-edit Authelia zelf sloopt).
+authelia.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	import authelia
+	reverse_proxy authelia-admin:8080
+}
