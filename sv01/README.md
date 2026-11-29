@@ -21,4 +21,5 @@ Volledige dienstenlijst: zie `docs/` (MkDocs) in de repo-root — [docs/index.md
 ## Ops
 - App-update: nieuwe image pushen naar GHCR → `docker compose pull` gebeurt niet automatisch — forceer met timer-restart of `docker compose pull && up -d` in de compose-map (image tag = `latest`, pull elke sync *niet* actief: bewust, wijzig tag of voeg `pull` toe aan de unit)
 - DNS: Robert beheert handmatig (unbound-entry per hostname); `todo.oostrandpark.com` → 192.168.1.10
+- Beszel-alerts → Hermes-triage: hub post via shoutrrr `generic://` naar host-unit `beszel-alert-relay` (`172.18.0.1:8650`, alleen docker-brug) → HMAC → `127.0.0.1:8644/webhooks/beszel-alerts`. Unit/script staan hier in de repo maar worden net als `zendure-follow`/`gh-webhook` handmatig geïnstalleerd (`systemctl enable --now beszel-alert-relay`); secret in `/srv/sv01-secrets/beszel-relay.env`.
 - TLS: Let's Encrypt via Cloudflare DNS-01 (custom caddy-image met dns/cloudflare-plugin; geen publiek A-record nodig)

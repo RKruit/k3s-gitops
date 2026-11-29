@@ -1,0 +1,16 @@
+# /etc/systemd/system/beszel-alert-relay.service
+[Unit]
+Description=Beszel alert relay: shoutrrr generic -> signed Hermes webhook (127.0.0.1:8644)
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=simple
+User=rkruit
+EnvironmentFile=/srv/sv01-secrets/beszel-relay.env
+ExecStart=/usr/bin/python3 /opt/sv01-config/sv01/scripts/beszel_alert_relay.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
