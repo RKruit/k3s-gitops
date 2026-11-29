@@ -49,6 +49,41 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # --- Authelia Admin UI (2026-11-29, PoC): community-UI over de file-backend.
+  # Alleen op de LAN gepubliceerd (:9092), GEEN Caddy-route: dit paneel herschrijft
+  # de config van de SSO zelf. Het schrijft in ./authelia (rw) — die map is ook de
+  # git-checkout, dus na een edit hier: committen + pushen (sync = bron van waarheid).
+  # Data (audit-log, passkeys) gaat naar een eigen volume, niet in de repo.
+  authelia-admin:
+    image: romekd/authelia-admin:latest
+    container_name: sv01-authelia-admin
+    restart: unless-stopped
+    user: "1000:1000"
+    labels:
+      diun.enable: "true"
+    env_file:
+      - /srv/sv01-secrets/authelia.env
+      - /srv/sv01-secrets/authelia-admin.env
+    environment:
+      AUTHELIA_CONFIG_DIR: '/config'
+      AUTHELIA_CONFIG_FILE: 'configuration.yml'
+      AUTHELIA_USERS_FILE: 'users_database.yml'
+      AUTHELIA_URL: 'http://authelia:9091'
+      AUDIT_LOG_FILE: '/data/admin_audit.log'
+      PASSKEY_FILE: '/data/admin_passkeys.json'
+      COOKIE_SECURE: 'false'      # UI draait op http (LAN); achter Caddy/TLS -> 'true'
+      TZ: 'Europe/Amsterdam'
+    volumes:
+      - ./authelia:/config
+      - authelia-admin-data:/data
+    ports:
+      - '192.168.1.10:9092:8080'
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   todo-app:
     image: ghcr.io/rkruit/todo-app:latest
     container_name: sv01-todo-app
@@ -918,6 +953,9 @@ volumes:
 
   # authelia sqlite-db — LOKAAL (niet NFS): sqlite-locking-risico, zoals mongo
   authelia-data:
+
+  # data van de Authelia Admin-UI (audit-log + admin-passkeys) — niet in de repo
+  authelia-admin-data:
 
 networks:
   # interne netwerk: geen default route, geen internet, geen LAN
