@@ -38,6 +38,7 @@ tls {
 | grafana.oostrandpark.com | `grafana:3000` | energy dashboards ([Grafana](grafana.md)) |
 | frigate.oostrandpark.com | `https://frigate:8971` | NVR (Coral EdgeTPU, no cameras yet); 8971 serves TLS (nginx auto-signed) → skip-verify transport; Frigate's own login behind the gate ([Frigate](frigate.md)) |
 | auth.oostrandpark.com | `authelia:9091` | Authelia SSO portal — deliberately NO forward_auth (the login page must not require itself) |
+| authelia.oostrandpark.com | `authelia-admin:8080` | Authelia Admin-UI (community PoC) — DOES sit behind forward_auth; LAN-only, no public DNS record ([Authelia](authelia.md)) |
 | sv02.oostrandpark.com | *(separate Caddy instance on sv02, `tls internal`)* | different host, different PKI |
 
 All UI routes sit behind Authelia via the `(authelia)` forward_auth snippet: a new UI route needs `import authelia` before its `reverse_proxy` (snippet imports are without parens). The Authelia wall and its Kuma bypass are documented in [authelia](authelia.md).

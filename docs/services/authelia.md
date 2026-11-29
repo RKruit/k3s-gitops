@@ -17,11 +17,16 @@ related: [services/caddy.md, runbooks/caddy-new-site.md, services/uptime-kuma.md
 | Password hash | `users_database.yml` (argon2id, regenerate via `authelia crypto hash generate argon2`) |
 | Storage | local volume `authelia-data` on purpose — sqlite + network storage = locking-corruption risk (same call as Komodo's mongo) |
 | Sessions | in-memory — **a restart of sv01-authelia means every client re-logs once**; no Redis on purpose |
-| Admin UI | http://192.168.1.10:9092 (LAN only, community PoC — see below) |
+| Admin UI | https://authelia.oostrandpark.com (LAN, achter SSO) — break-glass: http://192.168.1.10:9092 |
 
 ## Admin UI (community PoC, LAN only)
 
-`romekd/authelia-admin` (github.com/ShlomiD83/Authelia-Admin) — a web UI over the *file* backend: users, passwords (argon2id), `configuration.yml` with validation + diff, backups, 2FA reset. Deliberately **not** behind Caddy/SSO: this panel rewrites the SSO config itself, so a broken login must never lock you out of the fix.
+`romekd/authelia-admin` (github.com/ShlomiD83/Authelia-Admin) — a web UI over the *file* backend: users, passwords (argon2id), `configuration.yml` with validation + diff, backups, 2FA reset.
+
+Two ways in, on purpose:
+
+- **https://authelia.oostrandpark.com** — Caddy route (`authelia-admin:8080`), Let's Encrypt via DNS-01, and behind the Authelia `forward_auth` wall like the other UIs. The hostname has **no public DNS record**: LAN clients only (Unbound host override → 192.168.1.10).
+- **http://192.168.1.10:9092** — the published LAN port, outside Caddy and outside SSO. This is the break-glass path: if an edit in the panel breaks Authelia itself, the SSO wall would lock the hostname out, but this port still works. `COOKIE_SECURE` stays `false` so that http fallback can hold a session.
 
 - Container `sv01-authelia-admin`, image `romekd/authelia-admin:latest`, published on `192.168.1.10:9092` only.
 - Mounts `sv01/compose/authelia` **read-write** at `/config` (that folder is the git checkout) and a small volume `authelia-admin-data` at `/data` for the audit log and admin passkeys.
