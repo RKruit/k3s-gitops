@@ -164,7 +164,12 @@ def heat_balance(latest, state):
     dt = min(max(now - last, 0.0), 120.0)
     kwh = kw * dt / 3600.0
 
-    dhw_on = (latest.get("daikin_dhw_demand") or 0) >= 0.5
+    # Tapwater alleen als de ketel óók echt brandt: de DHW_Demand-bit van deze
+    # unit kan blijven hangen (gezien 29-11-2026: bit 514 min "open" terwijl de
+    # ketel maar 15 min van die tijd vuurde, waardoor ~34 kWh verwarmingswarmte
+    # als tapwater werd geboekt). Bit én vlam is een echt tappunt.
+    dhw_on = ((latest.get("daikin_dhw_demand") or 0) >= 0.5
+              and (latest.get("daikin_gasboiler_active") or 0) >= 0.5)
     if dhw_on:
         state["dhw_min"] = state.get("dhw_min", 0.0) + dt / 60.0
         if (latest.get("daikin_gasboiler_active") or 0) >= 0.5:
