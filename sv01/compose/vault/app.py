@@ -154,22 +154,27 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     # --- helpers -------------------------------------------------------
-    def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
+    def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None,
+              close: bool = False) -> None:
         self.send_response(status)
         for key, value in HEADERS_BASE.items():
             self.send_header(key, value)
         if extra:
             for key, value in extra.items():
                 self.send_header(key, value)
+        if close:
+            # body not (fully) read -> keep-alive would desync the connection
+            self.close_connection = True
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def _json(self, status: int, obj: dict) -> None:
+    def _json(self, status: int, obj: dict, close: bool = False) -> None:
         self._send(status, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
-                   "application/json; charset=utf-8")
+                   "application/json; charset=utf-8", close=close)
 
     def _file(self, path: str, ctype: str) -> None:
         try:
@@ -208,11 +213,12 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             length = 0
         if length <= 0:
-            self._json(400, {"status": "fail", "msg": "Lege request."})
+            self._json(400, {"status": "fail", "msg": "Lege request."}, close=True)
             return
         if length > MAX_BYTES:
             self._json(413, {"status": "fail",
-                             "msg": "Inhoud te groot (max %d MB)." % (MAX_BYTES // (1024 * 1024))})
+                             "msg": "Inhoud te groot (max %d MB)." % (MAX_BYTES // (1024 * 1024))},
+                       close=True)
             return
 
         raw = self.rfile.read(length)
