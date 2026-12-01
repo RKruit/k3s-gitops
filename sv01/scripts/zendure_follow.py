@@ -100,6 +100,19 @@ CHARGE_TARGET = 90  # %: stop grid-charging at this SOC (Robert 11-11-2026 'Laad
 PACK_KWH = 5.46     # kWh pack-intern; gebootstrapd uit de AC-boeken+SoC (battery_score.py, 15-11-2026)
 CHARGE_EFF = 0.92   # AC-in -> pack (klassewaarde, mee gemeten in de boeken)
 FLOOR_ASSUMED = 10  # %: de device-vloer waarmee de rang-plan rekent (app-minSoc = 10)
+# Rang-keuze ONTLADEN (Robert 01-12-2026: 'volgens mij is die te vroeg begonnen'
+# — 01-12 stookte de accu 1,63 kWh weg in 08-09u op 0,39/0,40 en stond om 16:14
+# leeg terwijl 17:00 (0,44, de piek) nog moest komen). Spiegel van de laad-rang:
+# van de uren die de ontlaaddrempel (P70) halen vuren alleen de k DUURSTE, met
+# k = het aantal uren dat nodig is om van de LIVE SoC tot de vloer te komen.
+# De drempel blijft de harde vloer (nooit ontladen onder P70); de rang verdeelt
+# alleen de beschikbare energie binnen dat venster, duurste uur eerst.
+# DISC_HOURLY_KWH = gemeten AC-levering per ontlaaduur bij normale huislast
+# (26/27/29/30-11: 3,8-4,3 kWh over 4 uren ≈ 1,0-1,1 kWh/u; de volger is
+# huislast-volgend, dus dit is een schatting — k herrekent elke loop met de
+# live SoC, dus een verkeerde schatting corrigeert zichzelf binnen de dag).
+DISCHARGE_EFF = 0.92      # pack -> AC-uit (klassewaarde, zelfde als laden)
+DISC_HOURLY_KWH = 1.1     # kWh AC per ontlaaduur bij ~1,1 kW huislast
 # One-day override pattern (DISCHARGE_FULL_* / DISCHARGE_NOT_BEFORE_*): zie
 # skill zendure-solarflow. De 09-11-2026 full-cap override ('ontlaad naar 0%')
 # werd diezelfde avond opgeheven op Roberts instructie 'accu niet maximaal
@@ -187,6 +200,8 @@ state = {
     "price_charge_thr": None,
     "price_k": None,
     "price_discharge_thr": None,
+    "price_k_discharge": None,
+    "price_discharge_cut": None,
     "prices_today": {},
     "prices_fetched_at": None,
 }
@@ -659,6 +674,8 @@ def price_regime(now_dt):
             d_thr = _tthr  # one-day override (Robert)
     state["price_charge_thr"] = c_thr
     state["price_discharge_thr"] = d_thr
+    state["price_k_discharge"] = None
+    state["price_discharge_cut"] = None
     if d_thr - c_thr < MIN_SPREAD:
         state["price_regime"] = "flat_day"
         return "idle"
@@ -721,12 +738,38 @@ def price_regime(now_dt):
     if fire:
         state["price_regime"] = "charge"
         return "charge"
+    # --- Rang-keuze ONTLADEN (Robert 01-12-2026) ---------------------------
+    # Vroeger: elk uur >= d_thr ontlaadt (chronologisch), dus de accu was op in
+    # de eerste uren boven P70 terwijl de echte piek later kwam. Nu: van de
+    # kwalificerende uren vuren alleen de k DUURSTE, k uit de LIVE SoC
+    # (zie DISC_HOURLY_KWH). d_thr blijft de harde vloer — de rang verplaatst
+    # alleen energie binnen het venster, hij verlaagt de drempel niet.
+    d_qual = [h for h in range(now_dt.hour, 24) if h in prices and prices[h] >= d_thr]
+    if str(now_dt.date()) == DISCHARGE_NOT_BEFORE_DATE:
+        d_qual = [h for h in d_qual if h >= DISCHARGE_NOT_BEFORE_HOUR]
+    soc_d = state.get("soc")
+    d_cut, kd = None, None
+    if soc_d is None or not d_qual:
+        # geen SoC bekend: val terug op de oude drempelwet (nooit stilvallen)
+        d_fire = bool(d_qual) and d_qual[0] == now_dt.hour
+        d_cut = d_thr
+    else:
+        avail_kwh = max(0.0, (soc_d - FLOOR_ASSUMED) / 100.0 * PACK_KWH * DISCHARGE_EFF)
+        kd = min(len(d_qual), max(1, int(math.ceil(avail_kwh / DISC_HOURLY_KWH)))) if avail_kwh > 0 else 0
+        d_ordered = sorted(d_qual, key=lambda h: (-prices[h], -h))[:kd]  # duurste eerst; bij gelijke prijs het latere uur
+        d_cut = prices[d_ordered[-1]] if d_ordered else None
+        d_fire = now_dt.hour in d_ordered
+    state["price_k_discharge"] = kd
+    state["price_discharge_cut"] = d_cut
+    if d_fire:
+        state["price_regime"] = "dispatch_window"
+        return "discharge"
     if state["price_now"] >= d_thr:
         if str(now_dt.date()) == DISCHARGE_NOT_BEFORE_DATE and now_dt.hour < DISCHARGE_NOT_BEFORE_HOUR:
             state["price_regime"] = f"idle (wacht tot {DISCHARGE_NOT_BEFORE_HOUR}:00)"
-            return "idle"
-        state["price_regime"] = "dispatch_window"
-        return "discharge"
+        else:
+            state["price_regime"] = f"idle (prijs ok, wacht op duurdere uren; k={kd})"
+        return "idle"
     state["price_regime"] = "idle"
     return "idle"
 

@@ -60,6 +60,8 @@ def leer_controller():
         "in_cap": int(num("IN_CAP", 800)),
         "pack_kwh": num("PACK_KWH", 5.46),
         "eff_c": num("CHARGE_EFF", 0.92),
+        "eff_d": num("DISCHARGE_EFF", 0.92),
+        "disc_hourly": num("DISC_HOURLY_KWH", 1.1),
     }
     m = re.search(r'DISCHARGE_NOT_BEFORE_DATE\s*=\s*"([\d-]+)"', src)
     consts["not_before_date"] = m.group(1) if m else None
@@ -257,16 +259,33 @@ def plan_regimes(prices, consts, target):
                    len(vals)))
     cut = vals[k - 1]
     laad_hours = set(sorted(prices, key=lambda h: (prices[h], h))[:k])
+    # Rang-keuze ONTLADEN (01-12-2026, wet zijde): van de uren >= P70 vuren
+    # alleen de kd DUURSTE, kd = uren nodig om van een volle accu
+    # (CHARGE_TARGET) tot de vloer te komen bij de gemeten ~1,1 kWh/uur. De
+    # rapportage rekent met een volle accu; de regelaar herrekent live met de
+    # echte SoC, dus een halfvolle accu schuift het venster naar de duurste
+    # uren toe in plaats van extra uren aan te haken.
+    avail_plan = max(0.0, (consts["charge_target"] - 10.0) / 100.0
+                     * consts["pack_kwh"] * consts["eff_d"])
+    kand = [h for h, p in prices.items()
+            if p >= d_thr and not (consts["not_before_date"] == target.isoformat()
+                                   and consts["not_before_hour"] is not None
+                                   and h < consts["not_before_hour"])]
+    kd = max(1, int(math.ceil(avail_plan / consts["disc_hourly"]))) if kand else 0
+    kd = min(kd, len(kand))
+    ont_hours = set(sorted(kand, key=lambda h: (-prices[h], -h))[:kd])
     regimes = {}
     for h, p in prices.items():
         not_before_applies = (consts["not_before_date"] == target.isoformat()
                               and consts["not_before_hour"] is not None and h < consts["not_before_hour"])
         if h in laad_hours:
             regimes[h] = "LAAD"
-        elif p >= d_thr and not not_before_applies:
+        elif h in ont_hours:
             regimes[h] = "ONTLAAD"
         elif p >= d_thr and not_before_applies:
             regimes[h] = f"even wachten (tot {consts['not_before_hour']}:00)"
+        elif p >= d_thr:
+            regimes[h] = "wacht (duurder uur later)"
         else:
             regimes[h] = "—"
     return c_thr, d_thr, spread, regimes, cut, k
@@ -310,17 +329,17 @@ def main():
         print("Bron: " + src)
         return
 
+    lad = [h for h, v in sorted(regimes.items()) if v == "LAAD"]
+    ont = [h for h, v in sorted(regimes.items()) if v == "ONTLAAD"]
     print("🔋 Zendure-plan %s (bron: %s)" % (datum, src))
-    print("Laaddrempel (rang-keuze, %d uur): %s/kWh · Ontlaadrempel: %s/kWh · "
-          "Laden tot %d%%, max %d W"
-          % (k, eur(cut), eur(d_thr), consts["charge_target"], consts["in_cap"]))
+    print("Laaddrempel (rang-keuze, %d uur): %s/kWh · Ontlaadrempel: %s/kWh "
+          "(alleen de %d duurste uren) · Laden tot %d%%, max %d W"
+          % (k, eur(cut), eur(d_thr), len(ont), consts["charge_target"], consts["in_cap"]))
     print("")
     for h in sorted(p for p in prices):
         label = regimes.get(h, "—")
         print("%02d:00-%02d:00  %s  %s" % (h, (h + 1) % 24, eur(prices[h]),
               "⚡ LAAD" if label == "LAAD" else ("🔌 ONTLAAD" if label == "ONTLAAD" else "— " + label if label != "—" else "—")))
-    lad = [h for h, v in sorted(regimes.items()) if v == "LAAD"]
-    ont = [h for h, v in sorted(regimes.items()) if v == "ONTLAAD"]
     print("")
     def venster(u):
         if not u:
@@ -334,7 +353,7 @@ def main():
         runs.append((s, prev))
         return ", ".join("%02d-%02d" % (a, (b + 1) % 24) for a, b in runs)
     print("Laadvenster: " + venster(lad) + " · Ontlaadvenster: " + venster(ont))
-    print("Zero-export blijft de harde rand; de regelaar rekent live met de echte SoC (bij een lege accu pakt hij extra resterende uren); bijsturen kan door hier te antwoorden (bv. 'laad tot 85%', 'sla 16-17 over', 'max 90%').")
+    print("Zero-export blijft de harde rand; ontladen gaat alleen in de duurste uren boven de drempel (de accu spaart zich voor de piek in plaats van het eerste het beste uur boven P70 leeg te lopen). De regelaar rekent live met de echte SoC — een halfvolle accu schuift het venster naar de duurste uren toe. Bijsturen kan door hier te antwoorden (bv. 'laad tot 85%', 'sla 16-17 over', 'max 90%').")
 
 
 if __name__ == "__main__":
