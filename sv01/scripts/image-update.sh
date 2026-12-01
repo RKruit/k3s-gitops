@@ -11,7 +11,7 @@ cd /opt/sv01-config/sv01/compose
 COMPOSE=(/usr/bin/docker compose --env-file /srv/sv01-secrets/sv01.env --project-name sv01 -f docker-compose.yml)
 
 # services die NIET automatisch geüpdatet mogen worden
-EXCL='^(hermes|egress-proxy|caddy)$'
+EXCL='^(hermes|egress-proxy|caddy|vault)$'
 SERVICES=$("${COMPOSE[@]}" config --services | grep -vEv "$EXCL" || true)
 
 if [ -n "$SERVICES" ]; then

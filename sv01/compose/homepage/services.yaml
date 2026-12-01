@@ -33,6 +33,11 @@
         href: https://tools.oostrandpark.com
         server: local
         container: sv01-it-tools
+    - Ansible Vault:
+        icon: mdi-shield-lock
+        href: https://vault.oostrandpark.com
+        server: local
+        container: sv01-vault-tool
     - Homey Energie:
         icon: mdi-home-bolt
         href: https://my.homey.app

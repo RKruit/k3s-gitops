@@ -38,6 +38,7 @@ flowchart LR
         caddy --> homepage["Homepage :3000"]
         vector["Vector collector"] --> vlogs["VictoriaLogs :9428<br>(loopback)"]
         caddy --> ittools["IT-Tools (tools)"]
+        caddy --> vaulttool["Ansible Vault (vault)<br>encrypt/decrypt, no storage"]
         caddy --> grafana["Grafana dashboards"]
         caddy --> frigate["Frigate NVR<br>(no cameras yet)"]
         coralusb["Coral USB EdgeTPU"] --> frigate
@@ -107,6 +108,7 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`EarnApp (Bright Data)`](services/earnapp.md) | acoilier/earnapp container of the Bright Data EarnApp Linux agent (passive income) in a hard sandbox on sv01, device identity on NFS; per-IP monthly model, IP-reputation gated. |
 | [`Homepage`](services/homepage.md) | gethomepage dashboard on homepage.oostrandpark.com: stateless config in git, status-dots via docker.sock, Kuma status-page widget. |
 | [`IT-Tools`](services/it-tools.md) | Stateless dev/web toolbox on tools.oostrandpark.com: wiring, history (k3s → compose), Kuma monitor. |
+| [`Ansible Vault`](services/ansible-vault.md) | Encrypt/decrypt UI + JSON API on vault.oostrandpark.com, wrapping the `ansible-vault` CLI: stateless and read-only (no storage, no payload logging), SSO-gated, API-compatible with the online tool it replaces. |
 | [`Grafana`](services/grafana.md) | Grafana + VictoriaMetrics on sv01: energy dashboards fed by a 10-second host poller (P1, Zendure, controller, Homey/SolarEdge, NextEnergy prices); provisioning in git, route behind Authelia, databases on NFS. |
 | [`Frigate (Coral NVR)`](services/frigate.md) | Frigate NVR on sv01 around the Coral USB EdgeTPU accelerator — detector-only for now (no cameras yet), git-managed config, data on NFS, route behind Authelia. |
 | [`Authelia`](services/authelia.md) | SSO provider on auth.oostrandpark.com: one account behind Caddy forward_auth on every UI route, XFF-based Kuma bypass, OIDC live for Beszel. |

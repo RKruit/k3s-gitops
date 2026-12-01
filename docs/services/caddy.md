@@ -34,6 +34,7 @@ tls {
 | docs.oostrandpark.com | `docs:8000` | this docs site |
 | homepage.oostrandpark.com | `homepage:3000` | same docker network |
 | tools.oostrandpark.com | `it-tools:80` | same docker network (stateless) |
+| vault.oostrandpark.com | `vault:8080` | Ansible Vault tool ([Ansible Vault](ansible-vault.md)) |
 | grafana.oostrandpark.com | `grafana:3000` | energy dashboards ([Grafana](grafana.md)) |
 | frigate.oostrandpark.com | `https://frigate:8971` | NVR (Coral EdgeTPU, no cameras yet); 8971 serves TLS (nginx auto-signed) → skip-verify transport; Frigate's own login behind the gate ([Frigate](frigate.md)) |
 | auth.oostrandpark.com | `authelia:9091` | Authelia SSO portal — deliberately NO forward_auth (the login page must not require itself) |

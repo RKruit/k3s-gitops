@@ -100,6 +100,17 @@ frigate.oostrandpark.com {
 	}
 }
 
+# Ansible Vault tool (2026-12-01): encrypt/decrypt van secrets via de
+# ansible-vault-CLI. Eigen build (sv01/compose/vault), geen opslag, geen
+# request-logging. Achter de SSO-muur zoals elke UI-route.
+vault.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	import authelia
+	reverse_proxy vault:8080
+}
+
 # Authelia SSO-portal zelf (2026-10-28): GEEN forward_auth (anders login-loop).
 auth.oostrandpark.com {
 	tls {

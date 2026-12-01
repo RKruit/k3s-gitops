@@ -288,6 +288,37 @@ services:
       autoheal: "true"
       diun.enable: "true"
 
+  # --- Ansible Vault tool (2026-12-01): encrypt/decrypt via de ansible-vault-CLI.
+  # Eigen lichte Python-service (stdlib http.server, geen deps behalve ansible-core),
+  # UI + JSON-API op vault.oostrandpark.com achter Authelia. GEEN opslag: de
+  # passphrase staat alleen heel even in een 0600-tempfile op de tmpfs en de app
+  # logt geen bodies. read_only rootfs + tmpfs /tmp + cap_drop ALL; geen published
+  # ports (alleen Caddy op het compose-netwerk). Let op: `--vault-id <label>@<pwfile>`
+  # zet het label in de header (1.2), zonder label = 1.1 — beide leest Ansible.
+  vault:
+    build: ./vault
+    image: sv01-vault-tool
+    container_name: sv01-vault-tool
+    logging: *default-logging
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    environment:
+      TZ: Europe/Amsterdam
+      VAULT_MAX_BYTES: "5242880"
+    labels:
+      autoheal: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   # --- GitHub push-deploy (2026-10-27): Cloudflare Tunnel-connector ---
   # Connector voor CF-tunnel 'sv01-hooks': routet GitHub-webhook-POST's naar de
   # host-side receiver (systemd gh-webhook.service, 127.0.0.1:9100) die de

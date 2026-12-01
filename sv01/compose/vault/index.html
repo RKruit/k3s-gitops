@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ansible Vault — sv01</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Ansible Vault</h1>
+    <p class="sub">Versleutel of ontsleutel tekst en bestanden met de <code>ansible-vault</code>-CLI.
+      Niets wordt opgeslagen of gelogd; de passphrase leeft alleen tijdens de aanvraag.</p>
+  </header>
+
+  <section class="card">
+    <label for="content">Inhoud</label>
+    <textarea id="content" spellcheck="false" autocomplete="off"
+              placeholder="Plak hier YAML, een bestand of een $ANSIBLE_VAULT-blok…"></textarea>
+
+    <div class="row">
+      <label class="file">Bestand laden
+        <input type="file" id="file" hidden>
+      </label>
+      <button type="button" id="clear" class="ghost">Wissen</button>
+      <span id="counter" class="counter"></span>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label for="passphrase">Passphrase</label>
+        <div class="row">
+          <input type="password" id="passphrase" autocomplete="new-password" spellcheck="false"
+                 placeholder="vault-wachtwoord">
+          <button type="button" id="reveal" class="ghost small" aria-pressed="false">toon</button>
+        </div>
+        <small>Met <code>vault-id</code> wordt het label in de header gezet (Ansible 2.4+).</small>
+      </div>
+      <div>
+        <label for="vault_id">vault-id <span class="opt">(optioneel)</span></label>
+        <input type="text" id="vault_id" spellcheck="false" autocomplete="off" placeholder="bv. prod">
+        <label class="check"><input type="checkbox" id="newline"> trailing newline toevoegen</label>
+      </div>
+    </div>
+
+    <div class="row actions">
+      <button type="button" id="encrypt" class="primary">Versleutelen</button>
+      <button type="button" id="decrypt" class="primary alt">Ontsleutelen</button>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section class="card" id="result-card" hidden>
+    <div class="row head">
+      <label for="result">Resultaat</label>
+      <div class="row">
+        <button type="button" id="copy" class="ghost small">Kopiëren</button>
+        <button type="button" id="download" class="ghost small">Downloaden</button>
+      </div>
+    </div>
+    <textarea id="result" readonly spellcheck="false"></textarea>
+    <small id="meta" class="counter"></small>
+  </section>
+
+  <footer>
+    <p>API: <code>POST /api</code> met <code>{"action":"encrypt|decrypt","content":"…","passphrase":"…","vault_id":"…"}</code>
+      — gezondheid: <code>GET /health</code>.</p>
+  </footer>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
