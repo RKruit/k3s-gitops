@@ -27,7 +27,7 @@ function updateCounter() {
 
 function setBusy(busy) {
   buttons.forEach((b) => (b.disabled = busy));
-  setStatus(busy ? "Bezig…" : "", "");
+  if (busy) setStatus("Bezig…", "");
 }
 
 async function run(action) {

@@ -307,6 +307,11 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:size=32m,mode=1777
+    # App-code uit de git-checkout (hele map, geen losse file-binds: die blijven
+    # aan een oude inode hangen). Een push landt daarmee zonder rebuild; alleen
+    # een ansible-core-bump vraagt `docker compose build vault`.
+    volumes:
+      - ./vault:/app:ro
     environment:
       TZ: Europe/Amsterdam
       VAULT_MAX_BYTES: "5242880"
