@@ -37,6 +37,10 @@ MONITORS = [
     dict(COMMON, type="http", name="Frigate UI", url="https://frigate.oostrandpark.com/",
          accepted_statuscodes=["200-299", "302-302"]),
     dict(COMMON, type="http", name="IT-Tools", url="https://tools.oostrandpark.com/"),
+    # Ansible Vault tool (01-12-2026): /health antwoordt anoniem via de
+    # XFF-bypass (192.168.1.10); 302-tolerant mocht de bypass ooit wijzigen.
+    dict(COMMON, type="http", name="Ansible Vault", url="https://vault.oostrandpark.com/health",
+         accepted_statuscodes=["200-299", "302-302"]),
     dict(COMMON, type="http", name="Authelia", url="https://auth.oostrandpark.com/api/health"),
     dict(COMMON, type="http", name="GitHub webhook (hooks)", url="https://hooks.oostrandpark.com/"),
     dict(COMMON, type="http", name="Uptime Kuma", url="http://127.0.0.1:3001/",
