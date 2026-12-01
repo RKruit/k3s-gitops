@@ -81,7 +81,7 @@ if monitors is None:
 
 # alleen HTTP-site-monitors op de publieke status-page (todo/kuma/beszel/docs/homepage/it-tools/hooks)
 # komodo is 29-11-2026 verwijderd
-site_names = ["todo", "kuma", "beszel", "docs", "homepage", "it-tools", "hooks"]
+site_names = ["todo", "kuma", "beszel", "docs", "homepage", "it-tools", "hooks", "vault"]
 chosen = []
 for mid, m in monitors.items():
     name = m.get("name", "")
