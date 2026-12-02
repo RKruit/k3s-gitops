@@ -100,6 +100,37 @@ CHARGE_TARGET = 90  # %: stop grid-charging at this SOC (Robert 11-11-2026 'Laad
 PACK_KWH = 5.46     # kWh pack-intern; gebootstrapd uit de AC-boeken+SoC (battery_score.py, 15-11-2026)
 CHARGE_EFF = 0.92   # AC-in -> pack (klassewaarde, mee gemeten in de boeken)
 FLOOR_ASSUMED = 10  # %: de device-vloer waarmee de rang-plan rekent (app-minSoc = 10)
+# One-day doel/vloer-overrides (Robert 02-12-2026, do 3-12 extreem dure dag:
+# 'laad morgen 100% en ontlaadt morgen tot 0%'). Datum-gestuurd -> vervalt
+# vanzelf na die dag (patroon CHARGE_THR_STEPS). 'Ontladen tot 0%' kan niet:
+# de zenSDK-minSoc-vloer is 50-1000 tienden en 0 wordt stil geweigerd -> 5%
+# is de echte bodem ('leeg'). De controller houdt minSoc zolang de datum
+# matcht zelf op die waarde, want app/HEMS zette hem 2x (09-11, 11-11) stil
+# terug naar 10% (ensure_floor in main_loop).
+CHARGE_TARGET_STEPS = (("2026-12-03", 100),)
+FLOOR_STEPS = (("2026-12-03", 5),)
+FLOOR_REASSERT_GAP = 300  # s tussen vloer-herbevestigingen
+
+
+def _dated_pct(now_dt, steps, default):
+    """Laatste match op datum wint (zelfde semantiek als CHARGE_THR_STEPS)."""
+    val = default
+    day = now_dt.strftime("%Y-%m-%d")
+    for ds, v in steps:
+        if ds == day:
+            val = v
+    return val
+
+
+def charge_target_pct(now_dt=None):
+    return _dated_pct(now_dt or datetime.datetime.now().astimezone(),
+                      CHARGE_TARGET_STEPS, CHARGE_TARGET)
+
+
+def floor_pct_plan(now_dt=None):
+    """Vloer waarmee de rang-plan rekent (device-minSoc kan lager staan)."""
+    return _dated_pct(now_dt or datetime.datetime.now().astimezone(),
+                      FLOOR_STEPS, FLOOR_ASSUMED)
 # Rang-keuze ONTLADEN (Robert 01-12-2026: 'volgens mij is die te vroeg begonnen'
 # — 01-12 stookte de accu 1,63 kWh weg in 08-09u op 0,39/0,40 en stond om 16:14
 # leeg terwijl 17:00 (0,44, de piek) nog moest komen). Spiegel van de laad-rang:
@@ -697,7 +728,9 @@ def price_regime(now_dt):
     # resterende uren zelf aan (k loopt op tot het resterende aantal).
     soc = state.get("soc")
     remaining = [h for h in range(now_dt.hour, 24) if h in prices]
-    need_pct = max(0.0, CHARGE_TARGET - (soc if soc is not None else 0.0))
+    ct_pct = charge_target_pct(now_dt)   # datum-gestuurd (CHARGE_TARGET_STEPS)
+    fl_pct = floor_pct_plan(now_dt)      # datum-gestuurd (FLOOR_STEPS)
+    need_pct = max(0.0, ct_pct - (soc if soc is not None else 0.0))
     pph = IN_CAP / 1000.0 * CHARGE_EFF / PACK_KWH * 100.0  # %-punten per vol uur laden (2,4 kW ≈ 40 ppt/u)
     k_full = int(math.ceil(need_pct / pph)) if need_pct > 0 else 0
     k = min(k_full, len(remaining)) if remaining else 0
@@ -715,7 +748,7 @@ def price_regime(now_dt):
             with open(os.path.join(STATUS_DIR, "prices-tomorrow.json")) as f:
                 tom = json.load(f).get("hourly", {})
             th = sorted(float(v) for v in tom.values())
-            kt = max(1, min(int(math.ceil(max(0.0, CHARGE_TARGET - FLOOR_ASSUMED)
+            kt = max(1, min(int(math.ceil(max(0.0, ct_pct - fl_pct)
                                           / 100.0 * PACK_KWH / CHARGE_EFF
                                           / (IN_CAP / 1000.0))), len(th)))
             tom_cut = th[kt - 1]
@@ -754,7 +787,7 @@ def price_regime(now_dt):
         d_fire = bool(d_qual) and d_qual[0] == now_dt.hour
         d_cut = d_thr
     else:
-        avail_kwh = max(0.0, (soc_d - FLOOR_ASSUMED) / 100.0 * PACK_KWH * DISCHARGE_EFF)
+        avail_kwh = max(0.0, (soc_d - fl_pct) / 100.0 * PACK_KWH * DISCHARGE_EFF)
         kd = min(len(d_qual), max(1, int(math.ceil(avail_kwh / DISC_HOURLY_KWH)))) if avail_kwh > 0 else 0
         d_ordered = sorted(d_qual, key=lambda h: (-prices[h], -h))[:kd]  # duurste eerst; bij gelijke prijs het latere uur
         d_cut = prices[d_ordered[-1]] if d_ordered else None
@@ -837,7 +870,7 @@ def compute_target(p1, props, last_written, p_regime, p1_avg=None):
     lw_in = last_written["inputLimit"] or 0
     surplus_charge = surplus_gate_eval(p1_avg, soc, props.get("outputHomePower") or 0)
 
-    if p_regime == "charge" and soc < CHARGE_TARGET:
+    if p_regime == "charge" and soc < charge_target_pct():
         cap_c = state.get("charge_cap_w") or IN_CAP   # eenmalig laadvenster
         if lw_in == cap_c:
             return None
@@ -898,6 +931,46 @@ def compute_target(p1, props, last_written, p_regime, p1_avg=None):
     return 0, 0
 
 
+def ensure_floor(observe, props):
+    """Datum-gestuurde vloer-override: houd minSoc op de FLOOR_STEPS-waarde.
+
+    'Ontlaad tot 0%' kan op dit device niet (minSoc-vloer 50-1000 tienden; 0
+    wordt stil geweigerd) — 5% is de bodem. Zolang de override-datum loopt
+    schrijft de controller die vloer zelf terug als iets (app/HEMS) hem hoger
+    zet; dat gebeurde 09-11 en 11-11 stil. Buiten de datum doet dit niets.
+    """
+    now_dt = datetime.datetime.now().astimezone()
+    want = _dated_pct(now_dt, FLOOR_STEPS, None)
+    state["floor_target"] = want
+    if want is None or props.get("minSoc") is None:
+        return
+    try:
+        cur = int(props.get("minSoc"))
+        target = int(round(want * 10))
+    except (TypeError, ValueError):
+        return
+    if cur <= target:
+        return
+    now = time.time()
+    if now - (state.get("floor_write_at") or 0) < FLOOR_REASSERT_GAP:
+        return
+    if observe:
+        print(f"OBSERVE minSoc {cur} -> {target} (vloer-override)", flush=True)
+        return
+    try:
+        body = json.dumps({"sn": SN, "properties": {"minSoc": target}}).encode()
+        req = urllib.request.Request(
+            f"{BAT_URL}/properties/write", data=body,
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=4) as r:
+            resp = r.read(200).decode("utf-8", "replace")
+        state["floor_write_at"] = now
+        state["floor_reasserts"] = (state.get("floor_reasserts") or 0) + 1
+        print(f"WRITE minSoc={target} (was {cur}) -> {resp}", flush=True)
+    except Exception as e:  # vloer is een hulpje, nooit de sturing laten kantelen
+        print(f"FLOOR write failed: {e}", flush=True)
+
+
 def main_loop(observe):
     last_ok = 0.0
     last_p1 = None
@@ -942,6 +1015,7 @@ def main_loop(observe):
             if state["direction"] and props.get("smartMode") == 0:
                 state["direction"] = None  # device rebooted/flipped the RAM flag; re-ensure next write
             drift_check(observe, props)
+            ensure_floor(observe, props)
             fresh = last_p1 is not None and (time.time() - last_ok) <= FAIL_GRACE
             cutoff = time.time() - SURPLUS_WINDOW
             fresh_hist = [(t, v) for (t, v) in state["p1_hist"] if t >= cutoff]

@@ -45,18 +45,29 @@ MAANDEN = ["", "januari", "februari", "maart", "april", "mei", "juni",
            "juli", "augustus", "september", "oktober", "november", "december"]
 
 
-def leer_controller():
+def leer_controller(day=None):
     """Lees de stuur-constanten uit zendure_follow.py zodat het plan altijd
-    in sync is met wat de regelaar echt doet."""
+    in sync is met wat de regelaar echt doet. Datum-gestuurde overrides
+    (CHARGE_TARGET_STEPS / FLOOR_STEPS) worden voor `day` toegepast."""
     src = open(CONTROLLER).read()
     def num(name, default):
         m = re.search(rf"^{name}\s*=\s*([\d.]+)", src, re.M)
         return float(m.group(1)) if m else default
+    def steps(name, default):
+        m = re.search(rf"^{name}\s*=\s*\((.*?)\)\n", src, re.M | re.S)
+        if not m:
+            return default
+        val = default
+        for ds, v in re.findall(r'\("([\d-]+)",\s*(\d+)\)', m.group(1)):
+            if day is not None and ds == day.isoformat():
+                val = float(v)
+        return val
     consts = {
         "charge_pct": num("CHARGE_PCT", 0.30),
         "discharge_pct": num("DISCHARGE_PCT", 0.70),
         "min_spread": num("MIN_SPREAD", 0.03),
-        "charge_target": int(num("CHARGE_TARGET", 90)),
+        "charge_target": int(steps("CHARGE_TARGET_STEPS", num("CHARGE_TARGET", 90))),
+        "floor": steps("FLOOR_STEPS", num("FLOOR_ASSUMED", 10)),
         "in_cap": int(num("IN_CAP", 800)),
         "pack_kwh": num("PACK_KWH", 5.46),
         "eff_c": num("CHARGE_EFF", 0.92),
@@ -253,7 +264,7 @@ def plan_regimes(prices, consts, target):
     # de k goedkoopste uren van de komende dag halen het doel vanaf de
     # device-vloer (10%); LAAD hours = die k-tal. De regelaar rekent live
     # met de echte SoC — bij een lege accu pakt hij extra resterende uren.
-    need_gross = max(0.0, (consts["charge_target"] - 10.0) / 100.0
+    need_gross = max(0.0, (consts["charge_target"] - consts["floor"]) / 100.0
                      * consts["pack_kwh"] / consts["eff_c"])
     k = max(1, min(int(math.ceil(need_gross / (consts["in_cap"] / 1000.0))),
                    len(vals)))
@@ -265,7 +276,7 @@ def plan_regimes(prices, consts, target):
     # rapportage rekent met een volle accu; de regelaar herrekent live met de
     # echte SoC, dus een halfvolle accu schuift het venster naar de duurste
     # uren toe in plaats van extra uren aan te haken.
-    avail_plan = max(0.0, (consts["charge_target"] - 10.0) / 100.0
+    avail_plan = max(0.0, (consts["charge_target"] - consts["floor"]) / 100.0
                      * consts["pack_kwh"] * consts["eff_d"])
     kand = [h for h, p in prices.items()
             if p >= d_thr and not (consts["not_before_date"] == target.isoformat()
@@ -297,7 +308,7 @@ def eur(x):
 
 def main():
     target = datetime.date.today() + datetime.timedelta(days=1)
-    consts = leer_controller()
+    consts = leer_controller(target)   # datum-overrides (CHARGE_TARGET_STEPS/FLOOR_STEPS)
 
     src = None
     dp_t = app_prices(target)
@@ -333,8 +344,9 @@ def main():
     ont = [h for h, v in sorted(regimes.items()) if v == "ONTLAAD"]
     print("🔋 Zendure-plan %s (bron: %s)" % (datum, src))
     print("Laaddrempel (rang-keuze, %d uur): %s/kWh · Ontlaadrempel: %s/kWh "
-          "(alleen de %d duurste uren) · Laden tot %d%%, max %d W"
-          % (k, eur(cut), eur(d_thr), len(ont), consts["charge_target"], consts["in_cap"]))
+          "(alleen de %d duurste uren) · Laden tot %d%%, ontladen tot %d%%, max %d W"
+          % (k, eur(cut), eur(d_thr), len(ont), consts["charge_target"],
+             int(consts["floor"]), consts["in_cap"]))
     print("")
     for h in sorted(p for p in prices):
         label = regimes.get(h, "—")
