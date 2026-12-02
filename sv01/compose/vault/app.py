@@ -62,6 +62,10 @@ def _clean_stderr(raw: bytes) -> str:
         return "Geen geldige Ansible Vault-tekst (verwacht een blok dat met $ANSIBLE_VAULT begint)."
     if "not vault encrypted data" in lowered:
         return "Geen geldige Ansible Vault-tekst (verwacht een blok dat met $ANSIBLE_VAULT begint)."
+    if "already encrypted" in lowered:
+        return "De inhoud is al versleuteld — gebruik Ontsleutelen."
+    if "vault password" in lowered and "must be" in lowered:
+        return "Geen (geldige) passphrase opgegeven."
     # keep it short and free of temp paths
     return msg.replace(BASE_DIR, "").replace("ERROR! ", "")[:300]
 

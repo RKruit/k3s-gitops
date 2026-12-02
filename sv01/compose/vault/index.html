@@ -3,70 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ansible Vault — sv01</title>
+<title>Ansible Vault Tool — sv01</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<main>
-  <header>
-    <h1>Ansible Vault</h1>
-    <p class="sub">Versleutel of ontsleutel tekst en bestanden met de <code>ansible-vault</code>-CLI.
-      Niets wordt opgeslagen of gelogd; de passphrase leeft alleen tijdens de aanvraag.</p>
-  </header>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <path fill="currentColor" d="M12 2 4 5v6.1c0 4.9 3.4 9.5 8 10.9 4.6-1.4 8-6 8-10.9V5l-8-3Zm0 2.2 6 2.3v4.6c0 3.9-2.6 7.5-6 8.7-3.4-1.2-6-4.8-6-8.7V6.5l6-2.3Z"/>
+        <path fill="currentColor" d="M11.2 14.9 8.3 12l1.3-1.3 1.6 1.6 3.9-3.9 1.3 1.3-5.2 5.2Z"/>
+      </svg>
+      <span>Ansible Vault Tool</span>
+    </a>
+    <span class="nav-tag">sv01 · oostrandpark</span>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section class="card hero">
+    <div class="hero-icon">
+      <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
+        <path fill="currentColor" d="M12 2 4 5v6.1c0 4.9 3.4 9.5 8 10.9 4.6-1.4 8-6 8-10.9V5l-8-3Zm0 2.2 6 2.3v4.6c0 3.9-2.6 7.5-6 8.7-3.4-1.2-6-4.8-6-8.7V6.5l6-2.3Z"/>
+        <path fill="currentColor" d="M11.2 14.9 8.3 12l1.3-1.3 1.6 1.6 3.9-3.9 1.3 1.3-5.2 5.2Z"/>
+      </svg>
+    </div>
+    <h1>Ansible Vault Tool</h1>
+    <p class="lede">
+      Versleutel en ontsleutel secrets met de echte <code>ansible-vault</code>-CLI.
+      De uitvoer is byte-voor-byte wat Ansible zelf produceert — niets wordt opgeslagen of gelogd.
+    </p>
+    <ul class="features">
+      <li>
+        <span class="badge-ico ico-green">&#10003;</span>
+        <b>Veilig</b>
+        <small>geen opslag, geen payload-logs</small>
+      </li>
+      <li>
+        <span class="badge-ico ico-blue">&lt;/&gt;</span>
+        <b>Open source</b>
+        <small>code in de sv01-repo</small>
+      </li>
+      <li>
+        <span class="badge-ico ico-pink">API</span>
+        <b>API-ready</b>
+        <small>JSON-endpoint voor automation</small>
+      </li>
+    </ul>
+  </section>
 
   <section class="card">
-    <label for="content">Inhoud</label>
-    <textarea id="content" spellcheck="false" autocomplete="off"
-              placeholder="Plak hier YAML, een bestand of een $ANSIBLE_VAULT-blok…"></textarea>
+    <header class="card-head">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path fill="currentColor" d="M14 2a5 5 0 0 0-4.9 6.1L2 15.2V22h6.8l7.1-7.1A5 5 0 1 0 14 2Zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM8.6 16.4 6.2 14 4 16.2V20h3.8l.8-.8-1.4-1.4 1.4-1.4Z"/>
+      </svg>
+      <span>Versleutelen / ontsleutelen</span>
+    </header>
 
-    <div class="row">
-      <label class="file">Bestand laden
-        <input type="file" id="file" hidden>
-      </label>
-      <button type="button" id="clear" class="ghost">Wissen</button>
-      <span id="counter" class="counter"></span>
-    </div>
-
-    <div class="grid">
-      <div>
+    <div class="card-body">
+      <div class="field">
         <label for="passphrase">Passphrase</label>
-        <div class="row">
+        <div class="input-wrap">
           <input type="password" id="passphrase" autocomplete="new-password" spellcheck="false"
                  placeholder="vault-wachtwoord">
-          <button type="button" id="reveal" class="ghost small" aria-pressed="false">toon</button>
+          <button type="button" id="reveal" class="ghost-btn" aria-pressed="false">toon</button>
         </div>
-        <small>Met <code>vault-id</code> wordt het label in de header gezet (Ansible 2.4+).</small>
       </div>
-      <div>
-        <label for="vault_id">vault-id <span class="opt">(optioneel)</span></label>
-        <input type="text" id="vault_id" spellcheck="false" autocomplete="off" placeholder="bv. prod">
-        <label class="check"><input type="checkbox" id="newline"> trailing newline toevoegen</label>
-      </div>
-    </div>
 
-    <div class="row actions">
-      <button type="button" id="encrypt" class="primary">Versleutelen</button>
-      <button type="button" id="decrypt" class="primary alt">Ontsleutelen</button>
-      <span id="status" class="status" role="status" aria-live="polite"></span>
+      <div class="tabs" role="tablist" aria-label="Invoer">
+        <button type="button" class="tab is-active" id="tab-text" role="tab" aria-selected="true">Tekst</button>
+        <button type="button" class="tab" id="tab-file" role="tab" aria-selected="false">Bestand</button>
+      </div>
+
+      <div id="panel-text">
+        <textarea id="content" spellcheck="false" autocomplete="off"
+                  placeholder="Plak hier YAML, een configbestand of een $ANSIBLE_VAULT-blok…"></textarea>
+        <div class="hint-row">
+          <span id="counter" class="counter"></span>
+          <button type="button" id="clear" class="link-btn">wissen</button>
+        </div>
+      </div>
+
+      <div id="panel-file" hidden>
+        <label class="drop" id="drop">
+          <input type="file" id="file" hidden>
+          <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+            <path fill="currentColor" d="M12 3 6 9h4v7h4V9h4l-6-6ZM5 18h14v2H5v-2Z"/>
+          </svg>
+          <strong>Sleep een bestand hierheen</strong>
+          <span>of klik om te kiezen — max 5 MB</span>
+        </label>
+        <p class="fileinfo" id="fileinfo"></p>
+      </div>
+
+      <details class="adv">
+        <summary>Geavanceerd</summary>
+        <div class="adv-grid">
+          <div class="field">
+            <label for="vault_id">vault-id <span class="opt">(optioneel)</span></label>
+            <input type="text" id="vault_id" spellcheck="false" autocomplete="off" placeholder="bv. prod">
+          </div>
+          <label class="check">
+            <input type="checkbox" id="newline">
+            trailing newline toevoegen
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button type="button" id="encrypt" class="btn btn-encrypt">VERSLEUTELEN</button>
+        <button type="button" id="decrypt" class="btn btn-decrypt">ONTSLEUTELEN</button>
+      </div>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
     </div>
   </section>
 
   <section class="card" id="result-card" hidden>
-    <div class="row head">
-      <label for="result">Resultaat</label>
-      <div class="row">
-        <button type="button" id="copy" class="ghost small">Kopiëren</button>
-        <button type="button" id="download" class="ghost small">Downloaden</button>
-      </div>
+    <header class="card-head head-result">
+      <span>Resultaat</span>
+      <span class="head-actions">
+        <button type="button" id="copy" class="ghost-btn light">kopiëren</button>
+        <button type="button" id="download" class="ghost-btn light">downloaden</button>
+      </span>
+    </header>
+    <div class="card-body">
+      <textarea id="result" readonly spellcheck="false"></textarea>
+      <small id="meta" class="counter"></small>
     </div>
-    <textarea id="result" readonly spellcheck="false"></textarea>
-    <small id="meta" class="counter"></small>
+  </section>
+
+  <section class="card">
+    <header class="card-head head-api">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path fill="currentColor" d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4Zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4Z"/>
+      </svg>
+      <span>API</span>
+    </header>
+    <div class="card-body">
+<pre><code>curl -s https://vault.oostrandpark.com/api \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"encrypt","content":"db_password: …","passphrase":"…","vault_id":"prod"}'</code></pre>
+      <p class="tiny">
+        Antwoord <code>{"status":"success","result":"$ANSIBLE_VAULT;…"}</code> ·
+        fouten komen als <code>{"status":"fail","msg":"…"}</code> ·
+        gezondheid <code>GET /health</code>.
+      </p>
+    </div>
   </section>
 
   <footer>
-    <p>API: <code>POST /api</code> met <code>{"action":"encrypt|decrypt","content":"…","passphrase":"…","vault_id":"…"}</code>
-      — gezondheid: <code>GET /health</code>.</p>
+    <p>Ansible Vault Tool · sv01 · achter Authelia-SSO · <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span>
+      versleutelt, <span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">Enter</span> ontsleutelt.</p>
   </footer>
+
 </main>
 <script src="/static/app.js"></script>
 </body>

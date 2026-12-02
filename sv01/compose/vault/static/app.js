@@ -10,6 +10,9 @@ const resultEl = $("#result");
 const statusEl = $("#status");
 const metaEl = $("#meta");
 const counterEl = $("#counter");
+const fileInfoEl = $("#fileinfo");
+const dropEl = $("#drop");
+const fileEl = $("#file");
 const buttons = [$("#encrypt"), $("#decrypt")];
 
 let lastAction = null;
@@ -30,6 +33,57 @@ function setBusy(busy) {
   if (busy) setStatus("Bezig…", "");
 }
 
+/* ---------- tabs (Tekst / Bestand) ---------- */
+function showPanel(which) {
+  const isText = which === "text";
+  $("#tab-text").classList.toggle("is-active", isText);
+  $("#tab-file").classList.toggle("is-active", !isText);
+  $("#tab-text").setAttribute("aria-selected", String(isText));
+  $("#tab-file").setAttribute("aria-selected", String(!isText));
+  $("#panel-text").hidden = !isText;
+  $("#panel-file").hidden = isText;
+}
+
+$("#tab-text").addEventListener("click", () => showPanel("text"));
+$("#tab-file").addEventListener("click", () => showPanel("file"));
+
+/* ---------- file input + drag & drop ---------- */
+function loadFile(file) {
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    setStatus("Bestand is groter dan 5 MB.", "err");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    contentEl.value = reader.result;
+    loadedName = file.name;
+    updateCounter();
+    fileInfoEl.textContent = file.name + " · " + (file.size / 1024).toFixed(1).replace(".", ",") + " kB geladen";
+    fileInfoEl.classList.add("has-file");
+    showPanel("text");
+    setStatus("Bestand geladen: " + file.name, "");
+  };
+  reader.readAsText(file);
+}
+
+fileEl.addEventListener("change", (ev) => loadFile(ev.target.files && ev.target.files[0]));
+
+["dragenter", "dragover"].forEach((type) =>
+  dropEl.addEventListener(type, (ev) => {
+    ev.preventDefault();
+    dropEl.classList.add("is-over");
+  })
+);
+["dragleave", "drop"].forEach((type) =>
+  dropEl.addEventListener(type, (ev) => {
+    ev.preventDefault();
+    dropEl.classList.remove("is-over");
+  })
+);
+dropEl.addEventListener("drop", (ev) => loadFile(ev.dataTransfer && ev.dataTransfer.files[0]));
+
+/* ---------- api ---------- */
 async function run(action) {
   const content = contentEl.value;
   const passphrase = passEl.value;
@@ -85,6 +139,8 @@ $("#clear").addEventListener("click", () => {
   resultEl.value = "";
   resultCard.hidden = true;
   lastAction = null;
+  fileInfoEl.textContent = "";
+  fileInfoEl.classList.remove("has-file");
   updateCounter();
   setStatus("", "");
   contentEl.focus();
@@ -96,23 +152,6 @@ $("#reveal").addEventListener("click", (ev) => {
   passEl.type = show ? "text" : "password";
   btn.textContent = show ? "verberg" : "toon";
   btn.setAttribute("aria-pressed", String(show));
-});
-
-$("#file").addEventListener("change", (ev) => {
-  const file = ev.target.files && ev.target.files[0];
-  if (!file) return;
-  if (file.size > 5 * 1024 * 1024) {
-    setStatus("Bestand is groter dan 5 MB.", "err");
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    contentEl.value = reader.result;
-    loadedName = file.name;
-    updateCounter();
-    setStatus("Bestand geladen: " + file.name, "");
-  };
-  reader.readAsText(file);
 });
 
 $("#copy").addEventListener("click", async () => {
@@ -127,7 +166,9 @@ $("#copy").addEventListener("click", async () => {
 });
 
 $("#download").addEventListener("click", () => {
-  const name = lastAction === "encrypt" ? loadedName + ".vault" : loadedName.replace(/\.vault$/, "") + ".plain";
+  const name = lastAction === "encrypt"
+    ? loadedName + ".vault"
+    : loadedName.replace(/\.vault$/, "") + ".plain";
   const blob = new Blob([resultEl.value], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
