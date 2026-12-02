@@ -13,6 +13,15 @@ get an `$ANSIBLE_VAULT` block back — and the reverse. Everything is computed b
 the real `ansible-vault` CLI inside the container, so the output is byte-for-byte
 what Ansible itself produces and decrypts.
 
+## UI
+
+Light card layout with the purple gradient of the online tool it was modelled on,
+but fully self-hosted (no CDN, no webfonts — the page is three static files, CSP
+`default-src 'none'`). Tekst/Bestand tabs (drag-and-drop or click, 5 MB), passphrase
+with show/hide, an "Geavanceerd" section for `vault-id` and the trailing-newline
+toggle, and a result panel with copy/download. `Ctrl+Enter` encrypts,
+`Ctrl+Shift+Enter` decrypts.
+
 ## Wiring
 
 - Service `vault` in `sv01/compose/docker-compose.yml`, built from
