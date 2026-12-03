@@ -35,9 +35,15 @@ OMSLAG_CHEAP = 1.6    # goedkoop uur: pomp moet winnen (lagere omslag = meer pom
 # drempels, geen aannames. De dagtypes deden dit fout op vlakke dagen: bij
 # prijzen van 0,33-0,40 werd elk uur "duur" en stond de omslag op 2,4 terwijl
 # het echte kantelpunt 1,5-1,8 was, waardoor de ketel onnodig bijsprong.
-GAS_EUR_PER_KWH = 0.207   # echte gasprijs (2,02 EUR/m3 / 9,77 kWh per m3)
+GAS_EUR_PER_KWH = 0.225   # 2,05 EUR/m3 / 9,77 kWh / 0,92 ketelrendement
+                          # (0,228 zonder afronding). Zonder het rendement leek
+                          # gas structureel ~8% te goedkoop en won de ketel te
+                          # snel; de pomp-COP is ook warmte-per-kWh-stroom.
 OMSLOG_MIN = 1.15         # veiligheidsklemmen op de impliciete omslag
-OMSLOG_MAX = 3.5
+OMSLOG_MAX = 6.0          # 3,5 klemde op dure dagen de formule zelf af: bij
+                          # uurprijzen boven ~0,72 EUR is het echte kantelpunt
+                          # hoger dan 3,5 en liep de pomp door terwijl gas
+                          # goedkoper was (03-12-2026: 1,21 -> 5,4).
 # Alleen nog voor de status/log: welk dagtype is dit uur (relatief)?
 OMSLAG_CHEAP = 1.6
 OMSLAG_PEAK = 2.4
@@ -162,7 +168,7 @@ def decide(price_now, prices, el_eur):
     if price_now > 0.001:
         omslag = min(max(price_now / GAS_EUR_PER_KWH, OMSLOG_MIN), OMSLOG_MAX)
     else:
-        omslag = OMSLOG_MAX          # negatieve/rare prijs: gas zo ongunstig mogelijk
+        omslag = OMSLOG_MIN          # rare prijs (0/negatief): pomp wint, geen gas
     fuel = min(max(el_eur / omslag, FUEL_MIN_EUR), FUEL_MAX_EUR)
     return kind, round(omslag, 3), p_cheap, p_peak, fuel
 
