@@ -107,7 +107,7 @@ FLOOR_ASSUMED = 10  # %: de device-vloer waarmee de rang-plan rekent (app-minSoc
 # is de echte bodem ('leeg'). De controller houdt minSoc zolang de datum
 # matcht zelf op die waarde, want app/HEMS zette hem 2x (09-11, 11-11) stil
 # terug naar 10% (ensure_floor in main_loop).
-CHARGE_TARGET_STEPS = (("2026-12-03", 100),)
+CHARGE_TARGET_STEPS = (("2026-12-03", 100), ("2026-12-04", 100))
 FLOOR_STEPS = (("2026-12-03", 5),)
 FLOOR_REASSERT_GAP = 300  # s tussen vloer-herbevestigingen
 
