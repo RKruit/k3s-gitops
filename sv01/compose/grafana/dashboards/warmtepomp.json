@@ -36,7 +36,7 @@
  "timezone": "browser",
  "title": "Warmtepomp",
  "uid": "warmtepomp",
- "version": 9,
+ "version": 10,
  "panels": [
   {
    "id": 1,
@@ -1658,6 +1658,220 @@
     }
    ],
    "description": "De combi-ketel maakt het warme water; dat circuit loopt niet door de flowmeter van de warmtepomp, dus in kWh is het maar een klein deel zichtbaar. De tijd is het eerlijke getal: hoeveel minuten vroeg het huis warm water, en hoeveel daarvan maakte de ketel."
+  },
+  {
+   "id": 16,
+   "title": "Baseline: warmte per dag (pomp vs ketel)",
+   "description": "Eén staaf per dag uit daikin_baseline_* (dagregel 00:15, CSV /var/lib/daikin-price/baseline.csv). Warmte uit de dagtellers van de collector. De ketelwarmte is voor 97-99% capaciteit (vraag > 7 kW, kan de 8 kW-pomp niet alleen); prijsgestuurd gas is sinds 04-12 de gas-modus en is in de tabel terug te zien als 'ketel prijs-kWh'. Ontbrekende dag = nog geen regel (cron draait 00:15).",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "victoriametrics"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 54,
+    "w": 12,
+    "h": 8
+   },
+   "timeFrom": "now-14d",
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic"
+     },
+     "custom": {
+      "axisPlacement": "auto",
+      "axisColorMode": "text",
+      "lineInterpolation": "linear",
+      "lineWidth": 1,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "pointSize": 1,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "scaleDistribution": {
+       "type": "linear"
+      },
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      },
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "spanNulls": true,
+      "barWidthFactor": 0.8,
+      "drawStyle": "bars"
+     },
+     "unit": "kwatth",
+     "decimals": 1,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "calcs": [],
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     },
+     "editorMode": "code",
+     "expr": "max_over_time(daikin_baseline_heat_pump_kwh[24h])",
+     "legendFormat": "warmtepomp (kWh warmte)",
+     "range": true,
+     "refId": "A",
+     "interval": "24h"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     },
+     "editorMode": "code",
+     "expr": "max_over_time(daikin_baseline_heat_boiler_kwh[24h])",
+     "legendFormat": "ketel (kWh warmte)",
+     "range": true,
+     "refId": "B",
+     "interval": "24h"
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "title": "Baseline: prijs per kWh warmte (pomp vs gas)",
+   "description": "Zelfde dagregel. Pomp = gemeten elektriciteit (5-min vermogen, carter <300 W eruit) × het echte uurprijs-profiel ÷ geleverde warmte. Gas = modelprijs €2,02/m³ ÷ 9,77 kWh/m³ ÷ 0,92 ketelrendement, zodat tapwater in de gasmeter de vergelijking niet vertekent. Ligt de pomplijn onder de gaslijn, dan was de warmtepomp die dag de goedkoopste.",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "victoriametrics"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 54,
+    "w": 12,
+    "h": 8
+   },
+   "timeFrom": "now-14d",
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic"
+     },
+     "custom": {
+      "axisPlacement": "auto",
+      "axisColorMode": "text",
+      "lineInterpolation": "linear",
+      "lineWidth": 2,
+      "fillOpacity": 8,
+      "gradientMode": "none",
+      "pointSize": 6,
+      "showPoints": "always",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "scaleDistribution": {
+       "type": "linear"
+      },
+      "hideFrom": {
+       "legend": false,
+       "tooltip": false,
+       "viz": false
+      },
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "spanNulls": true,
+      "barWidthFactor": 0.8,
+      "drawStyle": "line"
+     },
+     "unit": "none",
+     "decimals": 1,
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "gas (ct/kWh warmte)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#FF9830"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          6
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "calcs": [],
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     },
+     "editorMode": "code",
+     "expr": "max_over_time(daikin_baseline_pump_eur_per_kwh_heat[24h]) * 100",
+     "legendFormat": "pomp (ct/kWh warmte)",
+     "range": true,
+     "refId": "A",
+     "interval": "24h"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "victoriametrics"
+     },
+     "editorMode": "code",
+     "expr": "max_over_time(daikin_baseline_gas_eur_per_kwh_heat[24h]) * 100",
+     "legendFormat": "gas (ct/kWh warmte)",
+     "range": true,
+     "refId": "B",
+     "interval": "24h"
+    }
+   ]
   }
  ]
 }
