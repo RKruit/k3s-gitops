@@ -44,6 +44,18 @@ OMSLOG_MAX = 6.0          # 3,5 klemde op dure dagen de formule zelf af: bij
                           # uurprijzen boven ~0,72 EUR is het echte kantelpunt
                           # hoger dan 3,5 en liep de pomp door terwijl gas
                           # goedkoper was (03-12-2026: 1,21 -> 5,4).
+# Gas-modus (04-12-2026, Robert: "doe de warmte via gas zolang dat de goedkoopste
+# optie is"). Het exacte kantelpunt is niet genoeg: de manager heeft een dode
+# band en laat de pomp pas los boven een omslag van ±9 (gemeten: 5,4 deed niets,
+# 9,0 stopte de compressor binnen een minuut). Zodra gas economisch wint
+# (omslag > PUMP_COP_BREAK) schrijven we daarom GAS_MODE_OMSLAG i.p.v. de exacte
+# waarde; wint de pomp, dan blijft de gewone formule staan en komt de pomp vanzelf
+# terug (03-12: omslag 3,6 -> pomp weer aan).
+PUMP_COP_BREAK = 3.4      # gemeten pomp-COP (mediaan 3 dagen: 3,42 bij 35,8 C
+                          # aanvoer / 8 C buiten, daikin_cop_realtime). Lager =
+                          # meer gas, hoger = meer pomp. Kantelpunt-uurprijs
+                          # = 0,225 x 3,4 = 0,77 EUR/kWh.
+GAS_MODE_OMSLAG = 9.0     # omslag die de ketel laat overnemen (dode band)
 # Alleen nog voor de status/log: welk dagtype is dit uur (relatief)?
 OMSLAG_CHEAP = 1.6
 OMSLAG_PEAK = 2.4
@@ -161,16 +173,23 @@ def decide(price_now, prices, el_eur):
 
     omslag = el_tarief_manager / brandstofprijs  en  gewenst = uurprijs / gas_kWh
     =>  brandstofprijs = el_tarief_manager * gas_kWh / uurprijs
+
+    Is gas economisch de goedkoopste (gewenste omslag > PUMP_COP_BREAK), dan
+    schrijven we GAS_MODE_OMSLAG: de manager laat de pomp anders doorlopen tot
+    een omslag van ±9 en de ketel komt er nooit aan te pas.
     """
     p_cheap = percentile(list(prices.values()), P_CHEAP)
     p_peak = percentile(list(prices.values()), P_PEAK)
     kind = "cheap" if price_now <= p_cheap else "peak" if price_now >= p_peak else "normal"
     if price_now > 0.001:
-        omslag = min(max(price_now / GAS_EUR_PER_KWH, OMSLOG_MIN), OMSLOG_MAX)
+        omslag_econ = price_now / GAS_EUR_PER_KWH
+        gas_mode = omslag_econ > PUMP_COP_BREAK
+        omslag = (GAS_MODE_OMSLAG if gas_mode
+                  else min(max(omslag_econ, OMSLOG_MIN), OMSLOG_MAX))
     else:
-        omslag = OMSLOG_MIN          # rare prijs (0/negatief): pomp wint, geen gas
+        omslag, gas_mode = OMSLOG_MIN, False   # rare prijs (0/negatief): pomp wint
     fuel = min(max(el_eur / omslag, FUEL_MIN_EUR), FUEL_MAX_EUR)
-    return kind, round(omslag, 3), p_cheap, p_peak, fuel
+    return kind, round(omslag, 3), p_cheap, p_peak, fuel, gas_mode
 
 
 def main():
@@ -201,7 +220,7 @@ def main():
     if not el_eur or el_eur <= 0:
         el_eur = float(last.get("el_eur") or FALLBACK_EL_EUR)
 
-    kind, target, p_cheap, p_peak, fuel = decide(price_now, hourly, el_eur)
+    kind, target, p_cheap, p_peak, fuel, gas_mode = decide(price_now, hourly, el_eur)
     payload = "E3D001F%04X" % round(fuel * 10000)
 
     # buitentemperatuur -> stooklijn-deviatie
@@ -227,7 +246,8 @@ def main():
         sent = True
         log(f"verzonden ({'gewijzigd' if changed else 'verversing'}): "
             f"uurprijs €{price_now:.3f} ({kind}) stroom €{el_eur:.3f} "
-            f"-> omslag {target} -> brandstof €{fuel:.4f}")
+            f"-> omslag {target}{' GAS-MODUS' if gas_mode else ''} "
+            f"-> brandstof €{fuel:.4f}")
     else:
         log(f"geen wijziging (payload {payload}, {age_min:.0f} min oud)")
 
@@ -262,6 +282,7 @@ def main():
     STATUS.write_text(json.dumps({
         "ok": True, "ts": time.time(), "hour": now.hour,
         "price_now_eur": price_now, "kind": kind, "omslag": target,
+        "gas_mode": gas_mode,
         "electricity_eur": round(el_eur, 4), "fuel_eur": round(fuel, 4),
         "payload": payload, "p_cheap": round(p_cheap, 4), "p_peak": round(p_peak, 4),
         "last_sent_ts": last.get("ts"),
