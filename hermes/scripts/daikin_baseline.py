@@ -225,6 +225,7 @@ def save_csv(rows):
 def push_vm(rows):
     lines = []
     fields = ["heat_pump_kwh", "heat_boiler_kwh", "gas_m3", "gas_eur", "pump_eur",
+              "pump_eur_per_kwh_heat", "gas_eur_per_kwh_heat",
               "boiler_capacity_kwh", "boiler_price_kwh", "pump_min", "boiler_min"]
     for day, r in sorted(rows.items()):
         ts_ms = int((midnight(day) + 1800) * 1000)

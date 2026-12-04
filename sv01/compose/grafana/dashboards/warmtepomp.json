@@ -36,7 +36,7 @@
  "timezone": "browser",
  "title": "Warmtepomp",
  "uid": "warmtepomp",
- "version": 10,
+ "version": 11,
  "panels": [
   {
    "id": 1,
@@ -1751,7 +1751,8 @@
      "refId": "B",
      "interval": "24h"
     }
-   ]
+   ],
+   "maxDataPoints": 14
   },
   {
    "id": 17,
@@ -1871,7 +1872,8 @@
      "refId": "B",
      "interval": "24h"
     }
-   ]
+   ],
+   "maxDataPoints": 14
   }
  ]
 }
