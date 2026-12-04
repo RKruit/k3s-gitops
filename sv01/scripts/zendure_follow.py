@@ -108,7 +108,7 @@ FLOOR_ASSUMED = 10  # %: de device-vloer waarmee de rang-plan rekent (app-minSoc
 # matcht zelf op die waarde, want app/HEMS zette hem 2x (09-11, 11-11) stil
 # terug naar 10% (ensure_floor in main_loop).
 CHARGE_TARGET_STEPS = (("2026-12-03", 100), ("2026-12-04", 100))
-FLOOR_STEPS = (("2026-12-03", 5),)
+FLOOR_STEPS = (("2026-12-03", 5), ("2026-12-04", 5))
 FLOOR_REASSERT_GAP = 300  # s tussen vloer-herbevestigingen
 
 
@@ -183,6 +183,13 @@ DISCHARGE_THR_STEPS = (
     # 21:00 (0,40), 22:00 (0,39) blijven idle. Vervalt na 29-11.
     # Flat-gate: 0,42 - c_thr 0,32 = 0,10 -> geen opener nodig.
     ("2026-11-29", 0, 0.42),
+    # Robert 04-12-2026 (17:15): 'maak de accu maar op. verlaag de ontlaaddrempel'
+    # — extreem dure avond (15u 0,96 · 16u 0,99 · 17u 0,94 · 18u 0,92 · 19u 0,84 ·
+    # 20u 0,66 · 21u 0,54 · 22u 0,50). Drempel naar 0,50 zodat de ontlaad-rang de
+    # hele avond doorloopt tot de vloer in plaats van te stoppen na 18:00 (P70
+    # 0,87). Elk uur >= 0,50 dekt de herlaadprijs van morgennacht (0,40-0,43;
+    # break-even 0,84 × P_verkoop = P_inkoop -> 0,48-0,51). Vervalt na 04-12.
+    ("2026-12-04", 0, 0.50),
 )
 # One-day CHARGE-threshold override (Robert 11-11-2026 ~22:00 'de laadrempel
 # staat wat hoog voor de rest van de dag; kijk ook naar morgen'): vanavond
@@ -191,6 +198,10 @@ DISCHARGE_THR_STEPS = (
 # 00:00. Spiegel van DISCHARGE_THR_STEPS; vervalt automatisch met de datum.
 CHARGE_THR_STEPS = (
     ("2026-11-11", 22, 0.38),
+    # Robert 04-12-2026: gate-opener (4-tupel, cap't niet) bij de 0,50-
+    # ontlaaddrempel van vandaag — zonder opener is d_thr 0,50 - c_thr 0,48 =
+    # 0,02 < MIN_SPREAD en zet de flat-day-gate de HELE dag op idle.
+    ("2026-12-04", 0, 0.46, "gate"),
 )
 # Eenmalige laadvensters (Robert 29-11-2026): (datum, ((van_uur, tot_uur, watt), ...)).
 # Binnen zo'n venster laadt de wet geforceerd met dat vermogen (trap-laden in
