@@ -210,6 +210,13 @@ CHARGE_THR_STEPS = (
 # 4 x ~20 ppt = 80 ppt van 10 naar 90%) en 23-24 weer vol 2400 W.
 CHARGE_WINDOWS = (
     ("2026-11-30", ((2, 6, 1200.0), (23, 24, 2400.0))),
+    # Robert 06-12-2026 ('wordt de accu niet geladen voor morgenochtend?'):
+    # de rang-keuze koos voor ma 7-12 de twee goedkoopste RESTERENDE uren van
+    # de dag (22:00 0,37 / 23:00 0,34) en dus geen ochtendlading — maar die
+    # uren komen ná de dure ochtendpiek (08:00 0,92 / 09:00 0,83). Met een
+    # bijna lege accu zou de piek onbediend blijven. Daarom 03-06 geforceerd
+    # laden op 0,40-0,41; de controller stopt zelf op het 90%-doel.
+    ("2026-12-07", ((3, 6, 2400.0),)),
 )
 PRICE_STALE = 5400 # s: prices older than this -> treat as unknown (idle, safe)
 STATUS_DIR = "/var/lib/zendure-follow"
