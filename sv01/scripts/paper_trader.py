@@ -3,7 +3,13 @@
 #
 # Two selectable strategies, both paper-only:
 #
-#   sma200   (DEFAULT) BTC/USDT, daily candles. Long while close > SMA(200),
+#   dual_ma  (DEFAULT) BTC/USDT, daily candles. Long only while the close is
+#            above BOTH the 50-day and the 200-day average, cash otherwise.
+#            Nine years 2018-2026: +1893% against +520% for SMA200-only, worst
+#            drawdown -43% against -64%, ~12 trades a year. The gain is earlier
+#            EXITS (the 50-day breaks first in a decline), not faster entries.
+#
+#   sma200   BTC/USDT, daily candles. Long while close > SMA(200),
 #            cash below. All-in per switch, ~6 round trips a year (~1.3%/yr in
 #            fees). Over four non-overlapping 365-day windows: +211% against
 #            +180% for buy & hold, worst drawdown -32% against -67%. The edge is
@@ -57,6 +63,7 @@ EMA_PERIOD = 50
 RSI_ALLOC_PCT = 5.0
 TAKE_PROFIT_PCT, TRAILING_STOP_PCT = 6.0, 3.0
 SMA_PERIOD = 200
+SMA_FAST = 50
 
 STATE_DIR = "/var/lib/paper-trader"
 TELEGRAM_ENV = "/home/rkruit/.hermes/.env"
@@ -67,6 +74,14 @@ KLINE_URLS = [
 ]
 
 STRATEGIES = {
+    "dual_ma": {
+        "interval": "1d",
+        "interval_ms": 86400000,
+        "alloc_pct": 100.0,
+        "warmup": SMA_PERIOD + 10,
+        "rule": (f"long while close > SMA({SMA_FAST}) AND close > SMA({SMA_PERIOD}),"
+                 " cash below either"),
+    },
     "sma200": {
         "interval": "1d",
         "interval_ms": 86400000,
@@ -165,6 +180,9 @@ def sma_series(closes: list, period: int = SMA_PERIOD) -> list:
 
 
 def build_indicators(strategy, closes):
+    if strategy == "dual_ma":
+        return {"sma_fast": sma_series(closes, SMA_FAST),
+                "sma_slow": sma_series(closes, SMA_PERIOD)}
     if strategy == "sma200":
         return {"sma": sma_series(closes, SMA_PERIOD)}
     return {"rsi": rsi_series(closes), "ema": ema_series(closes, EMA_PERIOD)}
@@ -242,6 +260,17 @@ def db_log_trade(con, candle_ms, side, qty, price, notional, fee, reason, equity
 def decide(strategy, st, i, ind, close):
     """Return (action, reason); action in {hold, buy, sell}."""
     in_position = st["qty"] > 1e-12
+    if strategy == "dual_ma":
+        fast, slow = ind["sma_fast"][i], ind["sma_slow"][i]
+        if fast is None or slow is None:
+            return "hold", "warmup"
+        above = close > fast and close > slow
+        if not in_position and above:
+            return "buy", "close_above_sma50_and_sma200"
+        if in_position and not above:
+            why = "close_below_sma50" if close <= fast else "close_below_sma200"
+            return "sell", why
+        return "hold", "hold_long" if in_position else "hold_cash"
     if strategy == "sma200":
         ma = ind["sma"][i]
         if ma is None:
@@ -376,7 +405,11 @@ def cmd_run(args, con, cfg):
     eq_before = equity_of(st, close)
     events = []
 
-    if args.strategy == "sma200":
+    if args.strategy == "dual_ma":
+        f50, s200 = ind["sma_fast"][-1], ind["sma_slow"][-1]
+        detail = (f"SMA{SMA_FAST} ${f50:,.0f} ({(close / f50 - 1) * 100:+.1f}%) "
+                  f"SMA{SMA_PERIOD} ${s200:,.0f} ({(close / s200 - 1) * 100:+.1f}%)")
+    elif args.strategy == "sma200":
         ma = ind["sma"][-1]
         detail = f"SMA{SMA_PERIOD} ${ma:,.0f} ({(close / ma - 1) * 100:+.1f}% vs price)"
     else:
@@ -537,7 +570,7 @@ def main():
     g.add_argument("--init", action="store_true", help="mark newest closed candle as seen")
     g.add_argument("--backtest", type=int, metavar="DAYS", help="simulate N days, print stats")
     g.add_argument("--status", action="store_true", help="print state as JSON")
-    p.add_argument("--strategy", default="sma200", choices=sorted(STRATEGIES))
+    p.add_argument("--strategy", default="dual_ma", choices=sorted(STRATEGIES))
     p.add_argument("--db", default=None)
     p.add_argument("--no-notify", action="store_true")
     args = p.parse_args()
