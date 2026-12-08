@@ -1,0 +1,8 @@
+# SearXNG for n8n Assistant web search (08-12-2026).
+# The stock image serves HTML only; n8n's web search needs this instance's
+# JSON API, which is off by default (see docs/services/n8n.md).
+use_default_settings: true
+search:
+  formats:
+    - html
+    - json
