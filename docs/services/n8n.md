@@ -1,7 +1,7 @@
 ---
 title: n8n (workflow automation)
 type: service
-description: "n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate, and the AI Assistant on the host Ollama endpoint (sandbox off on purpose)."
+description: "n8n 3.6.0 on n8n.oostrandpark.com: editor with a dedicated Postgres (local datadir), config on NFS, webhooks/forms outside the Authelia gate, and the AI Assistant on the host Ollama endpoint with a bundled code sandbox (privileged DinD runner) plus SearXNG web search."
 related: [services/caddy.md, infra/nfs-storage.md, infra/secrets.md, services/uptime-kuma.md]
 ---
 
@@ -56,17 +56,38 @@ Consequence: a webhook URL is a public URL. Give each webhook workflow its own s
 | `N8N_INSTANCE_AI_MODEL_URL` | `http://192.168.1.10:11434/v1` (host Ollama, OpenAI-compatible) |
 | `N8N_INSTANCE_AI_MODEL_API_KEY` | `ollama` — Ollama ignores the value, but n8n only treats an endpoint as configured when *some* key or URL is present |
 | `N8N_INSTANCE_AI_MODEL_API_FORMAT` | `chat` — Ollama serves chat completions, not the OpenAI *Responses* API; `auto` can probe the wrong one |
-| `N8N_INSTANCE_AI_SANDBOX_ENABLED` | `false` (see below) |
+| `N8N_INSTANCE_AI_SANDBOX_ENABLED` | `true` — bundled sandbox stack on the compose network |
+| `N8N_INSTANCE_AI_SANDBOX_PROVIDER` | `n8n-sandbox` |
+| `N8N_SANDBOX_SERVICE_URL` | `http://sandbox-api:8080` |
+| `N8N_SANDBOX_SERVICE_API_KEY` | from `/srv/sv01-secrets/n8n-sandbox.env`; must match a value in `SANDBOX_API_KEYS` |
+| `N8N_INSTANCE_AI_SEARXNG_URL` | `http://searxng:8080` (web search) |
 
 - **Why a local endpoint**: no API key and no per-token cost, and the model sits one hop away on the host. The container reaches it directly (`sudo docker exec sv01-n8n wget -qO- http://192.168.1.10:11434/v1/models`); tool-calling was verified for `deepseek-v4-pro`, `glm-5.3`, `kimi-k3` and `deepseek-v4.1-flash` before picking one.
 - **They are Ollama *cloud* models**: prompts leave the LAN through Ollama's cloud backend (the same path Hermes uses). Nothing goes to Anthropic/OpenAI/OpenRouter, but "local" here means "self-managed gateway", not "runs on sv01". For a strictly on-box model, pull a non-cloud tag and change `N8N_INSTANCE_AI_MODEL`.
-- **Sandbox deliberately off**: n8n requires a sandbox for the Assistant's code-executing tools and the knowledge base. Without Kubernetes + Sysbox the only self-hosted option is the bundled `sandbox-runner-1` — `privileged` Docker-in-Docker, i.e. root-equivalent on the host that also runs Hermes and every other service. That trade was declined (Robert, 2026-12-08): the Assistant chats and builds/edits workflows, but tools that execute code are unavailable. Adding it later means the `sandbox-certs`/`sandbox-api`/`sandbox-runner-1` trio plus `N8N_INSTANCE_AI_SANDBOX_ENABLED=true`, `N8N_SANDBOX_SERVICE_URL`, `N8N_SANDBOX_SERVICE_API_KEY` — on a dedicated host, not sv01.
-- **Web search**: off, and optional. Set `INSTANCE_AI_BRAVE_SEARCH_API_KEY` (deliberately **without** the `N8N_` prefix) or `N8N_INSTANCE_AI_SEARXNG_URL`. Brave wins when both are set.
+### Sandbox stack (code execution + knowledge base)
+
+Four extra containers, all internal to the compose network (no published ports, no Caddy route):
+
+| Container | Image | Role |
+|---|---|---|
+| `sv01-n8n-sandbox-certs` | `n8n-sandbox-service-api:1.18.1` | one-shot init: mints the mTLS material into the `sandbox-tls` volume (`SAN`s = the service names `sandbox-api` / `sandbox-runner-1`) |
+| `sv01-n8n-sandbox-api` | `n8n-sandbox-service-api:1.18.1` | control plane n8n talks to (`:8080` REST, `:9090` gRPC runner registry); sqlite state at `/var/lib/n8n-sandbox-api` |
+| `sv01-n8n-sandbox-runner` | `n8n-sandbox-service-runner-dind:1.18.1` | `privileged` Docker-in-Docker: starts one throwaway `n8n-sandbox-service-sandbox` container per task |
+| `sv01-n8n-searxng` | `searxng/searxng:latest` | web-search backend with the JSON API enabled (`sv01/compose/searxng/settings.yml`) |
+
+!!! warning "The runner is root-equivalent on sv01"
+    `sandbox-runner-1` runs privileged with its own Docker daemon (upstream calls this dev/test-grade). Code that escapes a sandbox reaches the host, and the host also runs Hermes and every other service. Accepted by Robert on 2026-12-08 after being told; the compensating controls are: no published ports, reachable only on `sv01_default`, `deploy.resources.limits` (4 GB / 2 CPU for the runner), log rotation, and mTLS between api and runner. The alternative (Kubernetes + Sysbox, or Daytona) needs infrastructure sv01 doesn't have.
+
+- Secrets: `/srv/sv01-secrets/n8n-sandbox.env` (rkruit 600) — `SANDBOX_API_KEYS`, `SANDBOX_API_RUNNER_API_KEY`, `SANDBOX_RUNNER_API_KEYS`, `SANDBOX_RUNNER_REGISTRATION_TOKEN` = `SANDBOX_API_RUNNER_REGISTRATION_TOKEN`, `N8N_SANDBOX_SERVICE_API_KEY`, `SEARXNG_SECRET`. The n8n service mounts both secret files.
+- Verification: `sudo docker exec sv01-n8n wget -qO- http://sandbox-api:8080/healthz` → `{"status":"ok"}`; api log line `runner registered` (with the runner's client cert serial) and runner log `sandbox images ready`; `sudo docker logs sv01-n8n | grep Sandbox` → `Sandbox: enabled=true provider=n8n-sandbox`; SearXNG JSON: `sudo docker exec sv01-n8n wget -qO- 'http://searxng:8080/search?q=test&format=json'`.
+- Version pin: api/runner/sandbox images share one `n8n-sandbox-service` release (`1.18.1`); bump all three together (also `SANDBOX_RUNNER_DOCKER_SANDBOX_IMAGE`).
+
+- **Web search**: SearXNG is live and rate-limited rather than key-based; `INSTANCE_AI_BRAVE_SEARCH_API_KEY` (deliberately **without** the `N8N_` prefix) would take priority if a key is ever added.
 - **Check the wiring**: `curl -sk --resolve n8n.oostrandpark.com:443:192.168.1.10 https://n8n.oostrandpark.com/rest/settings` → `activeModules` must contain `instance-ai`; `/rest/assistant/settings` returning **401** means the Assistant routes are mounted (404 = module not loaded); `sudo docker exec sv01-n8n env | grep INSTANCE_AI` shows the effective values.
 
 ## Code nodes / task runners
 
-Code nodes run in n8n's **internal** task runner (`N8N_RUNNERS_MODE` default `internal`): the process is a child of the n8n container, no extra container. The upstream "sandbox stack" for n8n Assistant is deliberately **not** deployed — its `sandbox-runner-1` is `privileged` Docker-in-Docker, which is equivalent to root on sv01.
+Code nodes run in n8n's **internal** task runner (`N8N_RUNNERS_MODE` default `internal`): the process is a child of the n8n container, no extra container; `N8N_RUNNERS_MODE=external` is deprecated-but-working and would need a separate runner process. This is a different mechanism from the Assistant sandbox described above (the sandbox executes *Assistant*-generated code, not workflow Code nodes).
 
 ## Operations
 
@@ -81,6 +102,8 @@ Code nodes run in n8n's **internal** task runner (`N8N_RUNNERS_MODE` default `in
 - Postgres runs as `user: "70:70"` on purpose: the official image drops privileges via `gosu`, which spins in a `sched_yield()` loop under this host's AppArmor/docker-default profile (same trap as mongo). Starting as the postgres uid skips the gosu branch.
 - 🚨 `security_opt: apparmor=unconfined` on `n8n-postgres` is mandatory on this host: with the stacked `docker-default//&unconfined` profile *every* backend hangs in state `authentication` (no `DENIED` in dmesg, 0 % CPU, no logs beyond "server started"). Verified 2026-12-08 — the identical image starts instantly once AppArmor confinement is dropped. Compensating controls: non-root uid, `cap_drop: ALL`, `no-new-privileges`, no published ports. If a future host fix lands, remove the flag and re-test before dropping it.
 - A half-initialized datadir from such a failed boot cannot be repaired by restarting: the entrypoint skips initdb on a non-empty `PGDATA`, so the `n8n` role/database never get created. Empty `/srv/sv01-local/n8n-pg` (container stopped) and let it initialise again.
+- 🚨 The sandbox API refuses to boot with `SANDBOX_API_RUNNER_API_KEY must be set` even though upstream's sample `.env` only ships `SANDBOX_RUNNER_API_KEYS` (plural, the *runner* side of the same secret). The API needs the singular name with the identical value — that is why the secret file carries both.
+- 🔁 Changing `/srv/sv01-secrets/n8n-sandbox.env` requires **recreate**, not restart: `docker compose up -d --force-recreate sandbox-api` (a plain `docker restart` keeps the old `env_file` values, and the api crash-loops on the stale config).
 - `N8N_ENABLED_MODULES=instance-ai` does **not** strip the other modules: `/rest/settings` → `activeModules` still lists `agents`, `knowledge`, `insights`, … alongside `instance-ai`.
 - When a docs page lags the release, read the defaults straight out of the image: `@n8n/config/dist/configs/instance-ai.config.js` holds every `N8N_INSTANCE_AI_*` name, its type and its default (that is how `MODEL_API_FORMAT` — `auto|responses|chat` — was found).
 - The boot line `Last session crashed` came from this morning's failed first boot (Postgres never created the database); n8n clears the journal on a clean stop, and the journal is empty now.
