@@ -1,34 +1,56 @@
 ---
 title: Paper trader (crypto)
 type: service
-description: "Host-native paper trading for BTC/USDT 4h: Binance public candles, virtual $10k ledger in SQLite, RSI/EMA rule, Telegram alerts. No exchange keys, no vendor."
+description: "Host-native paper trading for BTC/USDT: Binance public candles, virtual $10k ledger in SQLite, daily SMA200 in/out rule, Telegram alerts. No exchange keys, no vendor."
 related: [services/hermes.md, hosts/sv01.md]
 ---
 
-# Paper trader — BTC/USDT 4h
+# Paper trader — BTC/USDT
 
 Host-native systemd oneshot (`paper-trader.timer`, every 5 min, User=rkruit) that runs a **paper** trading rule against real Binance price data. There is no exchange account, no API key and no vendor in the loop: prices come from Binance's public `klines` endpoint and the money is a virtual ledger.
 
 Built to answer "does this rule do what I think it does?" without paying for a hosted bot platform.
 
-## The rule
+## The live rule: `sma200`
 
 | | |
 |---|---|
-| Market | BTC/USDT spot, 4h candles |
-| Entry | RSI(14) crosses **above 55** AND close > EMA(50) |
-| Size | 5 % of current equity, market order at the closed candle's close |
-| Exit | RSI(14) < 45 **or** +6 % take-profit **or** 3 % trailing stop from the peak |
-| Costs | 0.1 % fee per side, fills at candle close |
+| Market | BTC/USDT spot, daily candles |
+| Long | daily close **above** SMA(200) |
+| Cash | daily close **below** SMA(200) |
+| Size | 100 % of the virtual balance when long |
+| Costs | 0.1 % fee per side, fills at the closed candle's close |
 | Start capital | $10,000 virtual |
 
-The timer polls every 5 min, but the strategy only acts when a **new 4h candle has closed**. `last_candle_ms` in the state DB is the idempotency key, so overlapping runs, restarts and duplicate ticks can never double-trade.
+That is ~4-9 sides a year (2-4 round trips), so fees cost about 0.5 % a year. The timer polls every 5 minutes but only acts when a **new daily candle has closed**; `last_candle_ms` in the state DB is the idempotency key, so overlapping runs, restarts and duplicate ticks can never double-trade.
+
+The earlier rule (`rsi_ema`: 4h RSI/EMA with take-profit and trailing stop) is still selectable with `--strategy rsi_ema` and its ledger is archived. It is not live: over four years it returned -31 % against +180 % for buy-and-hold, and its 100 sides a year cost roughly 5 % annually in fees.
+
+## Why this rule (four non-overlapping 365-day windows)
+
+Each window is evaluated with 260 warmup candles fetched **before** the window start and never traded, 100 % allocation, 0.1 %/side.
+
+| strategy | 2025-12 → 2026-12 | 2024-12 → 2025-12 | 2023-12 → 2024-12 | 2022-12 → 2023-12 | 4y | worst DD |
+|---|---|---|---|---|---|---|
+| buy & hold BTC | -49 % | -7 % | +128 % | +158 % | +180 % | -67 % |
+| **SMA200 daily** | **+3 %** | **-20 %** | **+87 %** | **+103 %** | **+211 %** | **-32 %** |
+| SMA150 daily | -4 % | -13 % | +100 % | +101 % | +235 % | -25 % |
+| SMA250 daily | -9 % | -14 % | +70 % | +72 % | +130 % | -36 % |
+| rsi_ema 4h (old) | -33 % | -26 % | +52 % | -9 % | -31 % | -36 % |
+
+Read it honestly:
+
+- The advantage is **the crash it avoids**, not extra upside. It lost to buy-and-hold in three of the four windows on raw return and still wins on a compounded basis because it sidestepped the -49 % year.
+- The period sweep (150 / 200 / 250) is a plateau, not a spike, so 200 is not a fitted magic number.
+- It is not universal. Same rule, same period, daily candles: ETH +121 %, SOL +195 %, BNB +32 % — and BNB's worst drawdown was -40 %.
+- The failure mode is whipsaw: in a sideways market the average gets crossed repeatedly and every crossing costs a round trip. Two of the four years above are exactly that (-20 %, -9 %).
+- All of this is in-sample history of one asset over one era. Expect live results to be worse than the table, and treat the first months of live paper results as the only real evidence.
 
 ## Where it lives
 
 - Script: `/opt/sv01-config/sv01/scripts/paper_trader.py` (stdlib only — no venv, no packages).
 - Units: `/opt/sv01-config/sv01/systemd/paper-trader.{service,timer}` → installed in `/etc/systemd/system`.
-- State: `/var/lib/paper-trader/paper.db` (SQLite, `StateDirectory=paper-trader`), tables `state` (cash, qty, entry, peak, last candle) and `trades`.
+- State: `/var/lib/paper-trader/sma200.db` (SQLite, `StateDirectory=paper-trader`), tables `state` (cash, qty, entry, last candle) and `trades`. One database per strategy; `rsi_ema.db` and `rsi_ema-archive-2026-12-08.db` hold the old ledger.
 - Alerts: Telegram via `hermes_opark_bot` (token from `~/.hermes/.env`, chat `7049024558`) — the same channel as Kuma/Beszel. One message per entry and per exit.
 
 ## Operating it
@@ -37,10 +59,13 @@ The timer polls every 5 min, but the strategy only acts when a **new 4h candle h
 # current position, equity, rule, last 10 trades
 python3 /opt/sv01-config/sv01/scripts/paper_trader.py --status
 
-# simulate the rule over the last N days (no state writes, no alerts)
+# simulate the live rule over the last N days (no state writes, no alerts)
 python3 /opt/sv01-config/sv01/scripts/paper_trader.py --backtest 365
 
-# force one cycle / see the log of the last cycles
+# the old rule, for comparison
+python3 /opt/sv01-config/sv01/scripts/paper_trader.py --backtest 365 --strategy rsi_ema
+
+# force one cycle / read the log
 sudo systemctl start paper-trader.service
 journalctl -u paper-trader.service -n 30 --no-pager
 
@@ -49,15 +74,12 @@ sudo systemctl disable --now paper-trader.timer
 sudo systemctl enable --now paper-trader.timer
 ```
 
-`--db PATH` and `--no-notify` exist for tests: a scratch database plus notification off lets you exercise the whole cycle without touching the live ledger or pinging Telegram.
+`--db PATH` and `--no-notify` exist for tests: a scratch database plus notifications off lets you exercise the whole cycle without touching the live ledger or pinging Telegram.
 
-## Reading the results honestly
+## Backtest gotcha worth knowing first
 
-- The rule allocates **5 % per trade**, so ~95 % of the virtual portfolio sits in cash. Equity therefore moves little in either direction — a -1 % or +2 % year is not "the strategy is broken", it is the 5 % sizing.
-- Compare against buy-and-hold **on the same period**, not against zero. In the 365 days to 2026-12-08 the rule returned -1.5 % while BTC did -46.9 %: the rule avoided the drawdown, but it also only had one fifth of the exposure.
-- A 28 % win rate is normal for this shape (many small RSI exits, few large trend runs). Judge it on the equity curve and max drawdown, not on the win rate.
-- Paper fills use the candle close with no slippage model. Real fills in thin moments are worse.
+A window must fetch warmup candles **before** its start and must not trade them. Without that a 200-period average is undefined for the first 200 candles, the rule sits flat, and a one-year test silently becomes a half-year test. The shipped `--backtest` does this correctly; the same mistake in a throwaway harness produced four times the real return here before it was caught.
 
 ## Not this
 
-This is not a live trader and it holds no keys. Going live would be a separate step and a separate decision: a trade-only exchange key (withdrawal disabled), a slippage model, and a position-size cap that is not "5 % of a number in a SQLite file".
+This is not a live trader and it holds no keys. Going live would be a separate step and a separate decision: a trade-only exchange key (withdrawal disabled), a slippage model, position sizes that survive a bad fill, and an amount of money whose loss is acceptable. A €200 account earns or loses single-digit euros a year at these percentages — it buys operational experience, not returns.

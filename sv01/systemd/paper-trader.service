@@ -1,10 +1,11 @@
-# paper-trader.service -- one stateful paper-trading cycle (BTC/USDT 4h)
+# paper-trader.service -- one stateful paper-trading cycle (BTC/USDT, sma200)
 # Driven by paper-trader.timer. No exchange keys, no vendor: Binance's public
-# klines endpoint + a virtual $10,000 ledger in /var/lib/paper-trader/paper.db
-# (systemd StateDirectory). Idempotent per 4h candle, so an extra run or a
+# klines endpoint + a virtual $10,000 ledger in /var/lib/paper-trader/sma200.db
+# (systemd StateDirectory). Strategy: long while the daily close is above the
+# 200-day SMA, cash below. Idempotent per daily candle, so an extra run or a
 # restart can never double-trade.
 [Unit]
-Description=sv01 paper trader (BTC/USDT 4h RSI/EMA paper cycle)
+Description=sv01 paper trader (BTC/USDT daily SMA200 in/out)
 After=network-online.target
 Wants=network-online.target
 
@@ -12,7 +13,7 @@ Wants=network-online.target
 Type=oneshot
 User=rkruit
 StateDirectory=paper-trader
-ExecStart=/usr/bin/python3 /opt/sv01-config/sv01/scripts/paper_trader.py --run
+ExecStart=/usr/bin/python3 /opt/sv01-config/sv01/scripts/paper_trader.py --run --strategy sma200
 NoNewPrivileges=true
 TimeoutStartSec=180
 
