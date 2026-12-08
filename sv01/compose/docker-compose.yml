@@ -850,6 +850,16 @@ services:
     # gosu/apparmor-spin vermijden: start als de postgres-uid (70 in de
     # alpine-image), dan slaat de entrypoint zijn gosu-branch over.
     user: "70:70"
+    # 🚨 Deze host se apparmor-stack (docker-default//&unconfined) breekt
+    # postgres' unix-socket-auth: backends blijven op 'authentication' hangen
+    # (geen DENIED in dmesg, 0% CPU). Bewezen 08-12-2026: zelfde image met
+    # --security-opt apparmor=unconfined start direct. Compensatie: non-root,
+    # cap_drop ALL, no published ports, eigen netwerk.
+    security_opt:
+      - apparmor=unconfined
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     env_file: /srv/sv01-secrets/n8n.env
     environment:
       # expliciet: postgres 18 verplaatste zijn default datadir

@@ -61,5 +61,7 @@ Code nodes run in n8n's **internal** task runner (`N8N_RUNNERS_MODE` default `in
 ## Gotchas
 
 - Postgres runs as `user: "70:70"` on purpose: the official image drops privileges via `gosu`, which spins in a `sched_yield()` loop under this host's AppArmor/docker-default profile (same trap as mongo). Starting as the postgres uid skips the gosu branch.
+- 🚨 `security_opt: apparmor=unconfined` on `n8n-postgres` is mandatory on this host: with the stacked `docker-default//&unconfined` profile *every* backend hangs in state `authentication` (no `DENIED` in dmesg, 0 % CPU, no logs beyond "server started"). Verified 2026-12-08 — the identical image starts instantly once AppArmor confinement is dropped. Compensating controls: non-root uid, `cap_drop: ALL`, `no-new-privileges`, no published ports. If a future host fix lands, remove the flag and re-test before dropping it.
+- A half-initialized datadir from such a failed boot cannot be repaired by restarting: the entrypoint skips initdb on a non-empty `PGDATA`, so the `n8n` role/database never get created. Empty `/srv/sv01-local/n8n-pg` (container stopped) and let it initialise again.
 - The container is on the default compose network only; there is no LAN port. Local debugging is `sudo docker exec sv01-n8n wget -qO- http://127.0.0.1:5678/healthz`.
 - Workflows that need to reach LAN hosts (Homey, Mosquitto, Ollama) run inside the container network — 192.168.1.0/24 is reachable directly, no proxy.
