@@ -904,6 +904,23 @@ services:
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: n8n
       N8N_DIAGNOSTICS_ENABLED: "false"
+      # --- n8n Assistant (instance-ai), 08-12-2026 (Robert) ---
+      # Model = lokale Ollama op de host (OpenAI-compatible /v1, tool-calling
+      # getest op deepseek-v4-pro/glm-5.3/kimi-k3). LET OP: dit zijn Ollama
+      # *cloud* modellen — de prompt gaat via Ollama naar de model-cloud, niet
+      # naar een derde SaaS. Wil je strikt lokaal, trek dan een niet-cloud
+      # model en zet N8N_INSTANCE_AI_MODEL daarop.
+      # API_FORMAT=chat: Ollama spreekt chat-completions (niet responses API).
+      # Sandbox bewust UIT: de bundled runner is privileged Docker-in-Docker
+      # (= root-equivalent op sv01); zonder sandbox werkt de chat/assistent,
+      # maar vallen code-uitvoerende tools weg. Zie docs/services/n8n.md.
+      N8N_ENABLED_MODULES: instance-ai
+      N8N_INSTANCE_AI_ENABLED: "true"
+      N8N_INSTANCE_AI_MODEL: deepseek-v4-pro:cloud
+      N8N_INSTANCE_AI_MODEL_URL: http://192.168.1.10:11434/v1
+      N8N_INSTANCE_AI_MODEL_API_KEY: ollama
+      N8N_INSTANCE_AI_MODEL_API_FORMAT: chat
+      N8N_INSTANCE_AI_SANDBOX_ENABLED: "false"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5678/healthz || exit 1"]
       interval: 60s
