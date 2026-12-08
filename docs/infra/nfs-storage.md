@@ -37,6 +37,8 @@ Robert's standing preference: **persistent data belongs on NFS** — default to 
 | `waha-data` | `waha-data` | WhatsApp bridge session store |
 | `grafana-data` | `grafana-data` | Grafana sqlite (dashboards live in git; sqlite-on-NFS same precedent as kuma) |
 | `vm-data` | `vm-data` | VictoriaMetrics TSDB — watch item on NFS (see [grafana](../services/grafana.md)) |
+| `n8n-data` | `n8n-data` | n8n `/home/node/.n8n`: config + **encryption key** for stored credentials (see [n8n](../services/n8n.md)) |
+| `n8n-pg-data` | *(local — not NFS)* | n8n's Postgres datadir at `/srv/sv01-local/n8n-pg` (70:70, 700): a relational DB on NFS is the fsync/locking failure class, same reasoning as MystNodes' mmap move |
 | `beszel-socket` | *(local — not NFS)* | unix socket, must be a local FS |
 | `vlogs-data` | *(local — not NFS)* | VictoriaLogs: append-heavy writes + merges belong next to the source (14 d / 3 GiB cap) |
 | `vector-data` | *(local — not NFS)* | Vector checkpoints, regenerable |
