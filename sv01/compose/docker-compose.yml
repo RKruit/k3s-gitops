@@ -910,7 +910,8 @@ services:
       N8N_DIAGNOSTICS_ENABLED: "false"
       # --- n8n Assistant (instance-ai), 08-12-2026 (Robert) ---
       # Model = lokale Ollama op de host (OpenAI-compatible /v1, tool-calling
-      # getest op deepseek-v4-pro/glm-5.3/kimi-k3). LET OP: dit zijn Ollama
+      # getest op deepseek-v4-pro/glm-5.3/kimi-k3). Gekozen: de flash-variant
+      # (Robert 08-12: pro is te duur). LET OP: dit zijn Ollama
       # *cloud* modellen — de prompt gaat via Ollama naar de model-cloud, niet
       # naar een derde SaaS. Wil je strikt lokaal, trek dan een niet-cloud
       # model en zet N8N_INSTANCE_AI_MODEL daarop.
@@ -920,7 +921,7 @@ services:
       # deze host) en SearXNG voor web search. Zie docs/services/n8n.md.
       N8N_ENABLED_MODULES: instance-ai
       N8N_INSTANCE_AI_ENABLED: "true"
-      N8N_INSTANCE_AI_MODEL: deepseek-v4-pro:cloud
+      N8N_INSTANCE_AI_MODEL: deepseek-v4.1-flash:cloud
       N8N_INSTANCE_AI_MODEL_URL: http://192.168.1.10:11434/v1
       N8N_INSTANCE_AI_MODEL_API_KEY: ollama
       N8N_INSTANCE_AI_MODEL_API_FORMAT: chat

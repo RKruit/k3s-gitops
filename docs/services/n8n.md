@@ -52,7 +52,7 @@ Consequence: a webhook URL is a public URL. Give each webhook workflow its own s
 |---|---|
 | `N8N_ENABLED_MODULES` | `instance-ai` (the module that ships the Assistant UI) |
 | `N8N_INSTANCE_AI_ENABLED` | `true` — forces the feature on and overrides the **Settings → Assistant** toggle |
-| `N8N_INSTANCE_AI_MODEL` | `deepseek-v4-pro:cloud` |
+| `N8N_INSTANCE_AI_MODEL` | `deepseek-v4.1-flash:cloud` — the pro variant is dearer per token and was swapped for flash by Robert's call |
 | `N8N_INSTANCE_AI_MODEL_URL` | `http://192.168.1.10:11434/v1` (host Ollama, OpenAI-compatible) |
 | `N8N_INSTANCE_AI_MODEL_API_KEY` | `ollama` — Ollama ignores the value, but n8n only treats an endpoint as configured when *some* key or URL is present |
 | `N8N_INSTANCE_AI_MODEL_API_FORMAT` | `chat` — Ollama serves chat completions, not the OpenAI *Responses* API; `auto` can probe the wrong one |
@@ -62,7 +62,7 @@ Consequence: a webhook URL is a public URL. Give each webhook workflow its own s
 | `N8N_SANDBOX_SERVICE_API_KEY` | from `/srv/sv01-secrets/n8n-sandbox.env`; must match a value in `SANDBOX_API_KEYS` |
 | `N8N_INSTANCE_AI_SEARXNG_URL` | `http://searxng:8080` (web search) |
 
-- **Why a local endpoint**: no API key and no per-token cost, and the model sits one hop away on the host. The container reaches it directly (`sudo docker exec sv01-n8n wget -qO- http://192.168.1.10:11434/v1/models`); tool-calling was verified for `deepseek-v4-pro`, `glm-5.3`, `kimi-k3` and `deepseek-v4.1-flash` before picking one.
+- **Why a local endpoint**: no API key and no per-token cost, and the model sits one hop away on the host. The container reaches it directly (`sudo docker exec sv01-n8n wget -qO- http://192.168.1.10:11434/v1/models`); tool-calling was verified for `deepseek-v4-pro`, `glm-5.3`, `kimi-k3` and `deepseek-v4.1-flash` before picking one; the instance runs the cheapest workable option, `deepseek-v4.1-flash`.
 - **They are Ollama *cloud* models**: prompts leave the LAN through Ollama's cloud backend (the same path Hermes uses). Nothing goes to Anthropic/OpenAI/OpenRouter, but "local" here means "self-managed gateway", not "runs on sv01". For a strictly on-box model, pull a non-cloud tag and change `N8N_INSTANCE_AI_MODEL`.
 ### Sandbox stack (code execution + knowledge base)
 
