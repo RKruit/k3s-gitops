@@ -110,7 +110,7 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`IT-Tools`](services/it-tools.md) | Stateless dev/web toolbox on tools.oostrandpark.com: wiring, history (k3s → compose), Kuma monitor. |
 | [`Ansible Vault`](services/ansible-vault.md) | Self-hosted encrypt/decrypt UI + JSON API on vault.oostrandpark.com, wrapping the ansible-vault CLI — no storage, no request logging. |
 | [`Grafana`](services/grafana.md) | Grafana + VictoriaMetrics on sv01: energy dashboards fed by a 10-second host poller (P1, Zendure, controller, Homey/SolarEdge, NextEnergy prices); provisioning in git, route behind Authelia, databases on NFS. |
-| [`n8n (automation)`](services/n8n.md) | n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate. |
+| [`n8n (automation)`](services/n8n.md) | n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate, and the AI Assistant on the host Ollama endpoint (sandbox off on purpose). |
 | [`Logs (VictoriaLogs)`](services/victoria-logs.md) | Central log search on sv01: VictoriaLogs + Vector collector, LogsQL, 14-day retention, Grafana dashboard 'Logs sv01'. |
 | [`Frigate (Coral NVR)`](services/frigate.md) | Frigate NVR on sv01 around the Coral USB EdgeTPU accelerator — detector-only for now (no cameras yet), git-managed config, data on NFS, route behind Authelia. |
 | [`Authelia`](services/authelia.md) | SSO provider on auth.oostrandpark.com: one account behind Caddy forward_auth on every UI route, XFF-based Kuma bypass, OIDC live for Beszel. |

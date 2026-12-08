@@ -894,6 +894,8 @@ services:
       N8N_PROTOCOL: https
       N8N_PORT: "5678"
       WEBHOOK_URL: https://n8n.oostrandpark.com/
+      # v3 preferred name (same value; WEBHOOK_URL logs a deprecation notice)
+      N8N_WEBHOOK_URL: https://n8n.oostrandpark.com/
       # één proxy-hop (Caddy) → echte client-IP voor webhook-/rate-limit-logs
       N8N_PROXY_HOPS: "1"
       GENERIC_TIMEZONE: Europe/Amsterdam

@@ -1,7 +1,7 @@
 ---
 title: n8n (workflow automation)
 type: service
-description: "n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate."
+description: "n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate, and the AI Assistant on the host Ollama endpoint (sandbox off on purpose)."
 related: [services/caddy.md, infra/nfs-storage.md, infra/secrets.md, services/uptime-kuma.md]
 ---
 
@@ -45,6 +45,24 @@ Consequence: a webhook URL is a public URL. Give each webhook workflow its own s
 1. Browse to https://n8n.oostrandpark.com (Authelia → n8n setup).
 2. n8n asks to create the **owner account** (email + name + password). This account is local to n8n, separate from Authelia — use the same email for clarity, but the password is n8n's own.
 3. Account password resets are not self-service by email (no SMTP configured here): reset via CLI, e.g. `sudo docker exec -it sv01-n8n n8n user-management:reset`.
+
+## n8n Assistant (AI) — enabled 2026-12-08
+
+| Variable | Value |
+|---|---|
+| `N8N_ENABLED_MODULES` | `instance-ai` (the module that ships the Assistant UI) |
+| `N8N_INSTANCE_AI_ENABLED` | `true` — forces the feature on and overrides the **Settings → Assistant** toggle |
+| `N8N_INSTANCE_AI_MODEL` | `deepseek-v4-pro:cloud` |
+| `N8N_INSTANCE_AI_MODEL_URL` | `http://192.168.1.10:11434/v1` (host Ollama, OpenAI-compatible) |
+| `N8N_INSTANCE_AI_MODEL_API_KEY` | `ollama` — Ollama ignores the value, but n8n only treats an endpoint as configured when *some* key or URL is present |
+| `N8N_INSTANCE_AI_MODEL_API_FORMAT` | `chat` — Ollama serves chat completions, not the OpenAI *Responses* API; `auto` can probe the wrong one |
+| `N8N_INSTANCE_AI_SANDBOX_ENABLED` | `false` (see below) |
+
+- **Why a local endpoint**: no API key and no per-token cost, and the model sits one hop away on the host. The container reaches it directly (`sudo docker exec sv01-n8n wget -qO- http://192.168.1.10:11434/v1/models`); tool-calling was verified for `deepseek-v4-pro`, `glm-5.3`, `kimi-k3` and `deepseek-v4.1-flash` before picking one.
+- **They are Ollama *cloud* models**: prompts leave the LAN through Ollama's cloud backend (the same path Hermes uses). Nothing goes to Anthropic/OpenAI/OpenRouter, but "local" here means "self-managed gateway", not "runs on sv01". For a strictly on-box model, pull a non-cloud tag and change `N8N_INSTANCE_AI_MODEL`.
+- **Sandbox deliberately off**: n8n requires a sandbox for the Assistant's code-executing tools and the knowledge base. Without Kubernetes + Sysbox the only self-hosted option is the bundled `sandbox-runner-1` — `privileged` Docker-in-Docker, i.e. root-equivalent on the host that also runs Hermes and every other service. That trade was declined (Robert, 2026-12-08): the Assistant chats and builds/edits workflows, but tools that execute code are unavailable. Adding it later means the `sandbox-certs`/`sandbox-api`/`sandbox-runner-1` trio plus `N8N_INSTANCE_AI_SANDBOX_ENABLED=true`, `N8N_SANDBOX_SERVICE_URL`, `N8N_SANDBOX_SERVICE_API_KEY` — on a dedicated host, not sv01.
+- **Web search**: off, and optional. Set `INSTANCE_AI_BRAVE_SEARCH_API_KEY` (deliberately **without** the `N8N_` prefix) or `N8N_INSTANCE_AI_SEARXNG_URL`. Brave wins when both are set.
+- **Check the wiring**: `curl -sk --resolve n8n.oostrandpark.com:443:192.168.1.10 https://n8n.oostrandpark.com/rest/settings` → `activeModules` must contain `instance-ai`; `/rest/assistant/settings` returning **401** means the Assistant routes are mounted (404 = module not loaded); `sudo docker exec sv01-n8n env | grep INSTANCE_AI` shows the effective values.
 
 ## Code nodes / task runners
 
