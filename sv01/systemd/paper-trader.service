@@ -1,0 +1,20 @@
+# paper-trader.service -- one stateful paper-trading cycle (BTC/USDT 4h)
+# Driven by paper-trader.timer. No exchange keys, no vendor: Binance's public
+# klines endpoint + a virtual $10,000 ledger in /var/lib/paper-trader/paper.db
+# (systemd StateDirectory). Idempotent per 4h candle, so an extra run or a
+# restart can never double-trade.
+[Unit]
+Description=sv01 paper trader (BTC/USDT 4h RSI/EMA paper cycle)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=rkruit
+StateDirectory=paper-trader
+ExecStart=/usr/bin/python3 /opt/sv01-config/sv01/scripts/paper_trader.py --run
+NoNewPrivileges=true
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

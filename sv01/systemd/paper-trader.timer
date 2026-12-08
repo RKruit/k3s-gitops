@@ -1,0 +1,13 @@
+# paper-trader.timer -- poll every 5 min; a 4h strategy only acts when a new
+# candle has closed, so most ticks are a cheap no-op.
+[Unit]
+Description=Paper trader cycle (elke 5 minuten, werkt alleen op een nieuwe afgesloten 4h-candle)
+
+[Timer]
+OnBootSec=120
+OnUnitActiveSec=300
+AccuracySec=30
+Unit=paper-trader.service
+
+[Install]
+WantedBy=timers.target

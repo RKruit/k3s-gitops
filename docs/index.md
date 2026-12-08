@@ -117,6 +117,7 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`Container-upkeep`](services/container-upkeep.md) | Automated container upkeep on sv01: daily image-update timer, autoheal (unhealthy restarts) and diun (update notifications via Telegram). |
 | [`Mosquitto (MQTT)`](services/mosquitto.md) | Host-native Mosquitto MQTT broker on sv01 — LAN-only 192.168.1.10:1883, mandatory auth, AppArmor-constrained; feeds the Homey MQTT Client app and sv01-side automation. |
 | [`Homey Pro`](services/homey.md) | Homey Pro hub access from sv01 — Athom OAuth client (read/control) + Homey CLI root-scope session for writes, phase-1 reorganisation result, MQTT bridge, energy exporter, remote-control recipes. |
+| [`Paper trader (crypto)`](services/paper-trader.md) | Host-native paper trading for BTC/USDT 4h: Binance public candles, virtual $10k ledger in SQLite, RSI/EMA rule, Telegram alerts. No exchange keys, no vendor. |
 
 ### Runbooks
 

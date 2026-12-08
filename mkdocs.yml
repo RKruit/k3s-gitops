@@ -68,6 +68,7 @@ nav:
       - Container-upkeep: services/container-upkeep.md
       - Mosquitto (MQTT): services/mosquitto.md
       - Homey Pro: services/homey.md
+      - Paper trader (crypto): services/paper-trader.md
   - Runbooks:
       - Deploy a change: runbooks/deploy.md
       - New hostname via Caddy: runbooks/caddy-new-site.md
