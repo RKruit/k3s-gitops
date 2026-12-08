@@ -5,9 +5,11 @@
 #
 #   sma200   (DEFAULT) BTC/USDT, daily candles. Long while close > SMA(200),
 #            cash below. All-in per switch, ~6 round trips a year (~1.3%/yr in
-#            fees). Over four rolling 365-day windows this beat buy & hold on
-#            BTC (+388% vs +167%) with roughly half the drawdown, and it made
-#            money (+6%, +9%) in the two windows where BTC fell -49% and -11%.
+#            fees). Over four non-overlapping 365-day windows: +211% against
+#            +180% for buy & hold, worst drawdown -32% against -67%. The edge is
+#            the crash it avoids, not extra upside -- it made +3% in the year
+#            BTC fell -49%, and it lost to buy & hold in three of the four
+#            windows on raw return.
 #
 #   rsi_ema  BTC/USDT, 4h candles. RSI(14) crosses above 55 AND close > EMA(50)
 #            -> buy 5% of equity; exit on RSI < 45, +6% take-profit or 3%
