@@ -41,6 +41,10 @@ MONITORS = [
     # XFF-bypass (192.168.1.10); 302-tolerant mocht de bypass ooit wijzigen.
     dict(COMMON, type="http", name="Ansible Vault", url="https://vault.oostrandpark.com/health",
          accepted_statuscodes=["200-299", "302-302"]),
+    # n8n (08-12-2026): editor zit achter Authelia (anonieme GET / = 302);
+    # /webhook/* is SSO-vrij, dus deze monitor test bewust de UI-route.
+    dict(COMMON, type="http", name="n8n", url="https://n8n.oostrandpark.com/",
+         accepted_statuscodes=["200-299", "302-302"]),
     dict(COMMON, type="http", name="Authelia", url="https://auth.oostrandpark.com/api/health"),
     dict(COMMON, type="http", name="GitHub webhook (hooks)", url="https://hooks.oostrandpark.com/"),
     dict(COMMON, type="http", name="Uptime Kuma", url="http://127.0.0.1:3001/",

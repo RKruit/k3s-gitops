@@ -111,6 +111,28 @@ vault.oostrandpark.com {
 	reverse_proxy vault:8080
 }
 
+# n8n workflow automation (08-12-2026). Twee takken:
+# - /webhook/* en /form/* blijven BUITEN de SSO-muur: externe triggers en
+#   publieke formulieren kunnen geen Authelia-cookie meedoen. Beveilig zulke
+#   workflows zelf (secret in het pad of Header Auth in n8n).
+# - al het overige (editor/API) zit achter de muur; n8n heeft daarbovenop
+#   zijn eigen owner-login.
+n8n.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	handle /webhook/* {
+		reverse_proxy n8n:5678
+	}
+	handle /form/* {
+		reverse_proxy n8n:5678
+	}
+	handle {
+		import authelia
+		reverse_proxy n8n:5678
+	}
+}
+
 # Authelia SSO-portal zelf (2026-10-28): GEEN forward_auth (anders login-loop).
 auth.oostrandpark.com {
 	tls {

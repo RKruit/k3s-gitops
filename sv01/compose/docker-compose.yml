@@ -832,6 +832,82 @@ services:
   #       max-size: "10m"
   #       max-file: "3"
 
+  # --- n8n workflow automation (08-12-2026): n8n.oostrandpark.com ---
+  # Postgres i.p.v. de default sqlite: sqlite/WAL is mmap-based en hoort niet
+  # op NFS; Postgres is bovendien n8n's productie-database. De Postgres-datadir
+  # staat daarom LOKAAL (/srv/sv01-local/n8n-pg, 70:70 mode 700); n8n's eigen
+  # /home/node/.n8n (config + encryption key) staat wel op NFS — kleine
+  # bestanden, geen mmap. Geen published ports: alleen de Caddy-route.
+  # Code-nodes draaien in de INTERNE task-runner (N8N_RUNNERS_MODE default
+  # internal) — bewust géén losse runners-container en géén sandbox-stack
+  # (die sandbox-runner is privileged Docker-in-Docker op deze host).
+  # Image gepind (zoals authelia): n8n-major-upgrades migreren de DB, dus
+  # bewust geen floating tag — upgrade = tag bumpen + commit.
+  n8n-postgres:
+    image: postgres:18-alpine
+    container_name: sv01-n8n-postgres
+    restart: unless-stopped
+    # gosu/apparmor-spin vermijden: start als de postgres-uid (70 in de
+    # alpine-image), dan slaat de entrypoint zijn gosu-branch over.
+    user: "70:70"
+    env_file: /srv/sv01-secrets/n8n.env
+    environment:
+      # expliciet: postgres 18 verplaatste zijn default datadir
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - n8n-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U n8n -d n8n"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  n8n:
+    image: n8nio/n8n:3.6.0
+    container_name: sv01-n8n
+    restart: unless-stopped
+    labels:
+      autoheal: "true"
+      diun.enable: "true"
+    depends_on:
+      n8n-postgres:
+        condition: service_healthy
+    env_file: /srv/sv01-secrets/n8n.env
+    environment:
+      N8N_HOST: n8n.oostrandpark.com
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      WEBHOOK_URL: https://n8n.oostrandpark.com/
+      # één proxy-hop (Caddy) → echte client-IP voor webhook-/rate-limit-logs
+      N8N_PROXY_HOPS: "1"
+      GENERIC_TIMEZONE: Europe/Amsterdam
+      TZ: Europe/Amsterdam
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-postgres
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5678/healthz || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - n8n-data:/home/node/.n8n
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   # grafana + VM data — NFS per convention (fresh subdirs created 777
   # BEFORE first apply; see docs/infra/nfs-storage.md)
@@ -848,6 +924,24 @@ volumes:
       type: nfs4
       o: addr=192.168.1.2,rw,hard,timeo=600
       device: ":/volume1/k8sv2/vm-data"
+
+  # n8n config + encryption key — NFS per conventie (kleine bestanden).
+  n8n-data:
+    driver: local
+    driver_opts:
+      type: nfs4
+      o: addr=192.168.1.2,rw,hard,timeo=600
+      device: ":/volume1/k8sv2/n8n-data"
+
+  # Postgres-datadir LOKAAL: een RDBMS op NFS geeft fsync/locking-ellende
+  # (zelfde klasse als de mmap-crashes van myst/mongo). /srv/sv01-local/n8n-pg
+  # is vooraf aangemaakt als 70:70 mode 700.
+  n8n-pg-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/sv01-local/n8n-pg
 
   caddy-data:
   caddy-config:

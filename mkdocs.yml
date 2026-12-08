@@ -61,6 +61,7 @@ nav:
       - IT-Tools: services/it-tools.md
       - Ansible Vault: services/ansible-vault.md
       - Grafana: services/grafana.md
+      - n8n (automation): services/n8n.md
       - Logs (VictoriaLogs): services/victoria-logs.md
       - Frigate (Coral NVR): services/frigate.md
       - Authelia: services/authelia.md

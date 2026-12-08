@@ -40,6 +40,7 @@ flowchart LR
         caddy --> ittools["IT-Tools (tools)"]
         caddy --> vaulttool["Ansible Vault (vault)<br>encrypt/decrypt, no storage"]
         caddy --> grafana["Grafana dashboards"]
+        caddy --> n8nauto["n8n workflow automation<br>+ Postgres (local datadir)"]
         caddy --> frigate["Frigate NVR<br>(no cameras yet)"]
         coralusb["Coral USB EdgeTPU"] --> frigate
         grafana --> vm[("VictoriaMetrics :8428<br>loopback, poller push")]
@@ -97,7 +98,6 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`Caddy`](services/caddy.md) | Reverse proxy + TLS on sv01: custom cloudflare-DNS-01 image, route table, stale-mount and reload gotchas. |
 | [`Uptime Kuma`](services/uptime-kuma.md) | Health checks + Telegram alerts (Kuma v2.5.7, host-net :3001): design choices, monitor set, API gotchas. |
 | [`Beszel`](services/beszel.md) | Host & container metrics: hub/agent wiring, unix-socket mode, PocketBase quirks, superuser admin. |
-| [`Logs (VictoriaLogs)`](services/victoria-logs.md) | Central log search: VictoriaLogs + Vector, LogsQL in Grafana, 14-day retention, local (not NFS) storage. |
 | [`todo-app`](services/todo-app.md) | Private GHCR image at todo.oostrandpark.com; NFS data continuity with the old k3s PVC dir, image update path. |
 | [`Hermes + egress`](services/hermes.md) | Hermes gateway + squid egress: full isolation (no route, public-web-only proxy), host Ollama via bridge gateway. |
 | [`WAHA (WhatsApp bridge)`](services/waha.md) | WAHA core bridge (NOWEB engine): loopback-only WhatsApp send API :3000 for the daily homelab report cronjob; NFS session storage, no Caddy route. |
@@ -108,8 +108,10 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`EarnApp (Bright Data)`](services/earnapp.md) | acoilier/earnapp container of the Bright Data EarnApp Linux agent (passive income) in a hard sandbox on sv01, device identity on NFS; per-IP monthly model, IP-reputation gated. |
 | [`Homepage`](services/homepage.md) | gethomepage dashboard on homepage.oostrandpark.com: stateless config in git, status-dots via docker.sock, Kuma status-page widget. |
 | [`IT-Tools`](services/it-tools.md) | Stateless dev/web toolbox on tools.oostrandpark.com: wiring, history (k3s → compose), Kuma monitor. |
-| [`Ansible Vault`](services/ansible-vault.md) | Encrypt/decrypt UI + JSON API on vault.oostrandpark.com, wrapping the `ansible-vault` CLI: stateless and read-only (no storage, no payload logging), SSO-gated, API-compatible with the online tool it replaces. |
+| [`Ansible Vault`](services/ansible-vault.md) | Self-hosted encrypt/decrypt UI + JSON API on vault.oostrandpark.com, wrapping the ansible-vault CLI — no storage, no request logging. |
 | [`Grafana`](services/grafana.md) | Grafana + VictoriaMetrics on sv01: energy dashboards fed by a 10-second host poller (P1, Zendure, controller, Homey/SolarEdge, NextEnergy prices); provisioning in git, route behind Authelia, databases on NFS. |
+| [`n8n (automation)`](services/n8n.md) | n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate. |
+| [`Logs (VictoriaLogs)`](services/victoria-logs.md) | Central log search on sv01: VictoriaLogs + Vector collector, LogsQL, 14-day retention, Grafana dashboard 'Logs sv01'. |
 | [`Frigate (Coral NVR)`](services/frigate.md) | Frigate NVR on sv01 around the Coral USB EdgeTPU accelerator — detector-only for now (no cameras yet), git-managed config, data on NFS, route behind Authelia. |
 | [`Authelia`](services/authelia.md) | SSO provider on auth.oostrandpark.com: one account behind Caddy forward_auth on every UI route, XFF-based Kuma bypass, OIDC live for Beszel. |
 | [`Container-upkeep`](services/container-upkeep.md) | Automated container upkeep on sv01: daily image-update timer, autoheal (unhealthy restarts) and diun (update notifications via Telegram). |

@@ -1,0 +1,65 @@
+---
+title: n8n (workflow automation)
+type: service
+description: "n8n 3.6.0 on n8n.oostrandpark.com: workflow/automation editor with a dedicated Postgres (local datadir), n8n config on NFS, webhooks and forms served outside the Authelia gate."
+related: [services/caddy.md, infra/nfs-storage.md, infra/secrets.md, services/uptime-kuma.md]
+---
+
+# n8n — workflow automation
+
+`n8nio/n8n:3.6.0` (container `sv01-n8n`) with its own `postgres:18-alpine` (`sv01-n8n-postgres`) — self-hosted workflow automation at **https://n8n.oostrandpark.com**. Replaces the old k3s `n8n` namespace; this is a **fresh instance** (the k3s one stored workflows in sqlite, which is not migrated).
+
+## Wiring
+
+| Piece | Setting |
+|---|---|
+| n8n | `N8N_HOST=n8n.oostrandpark.com`, `N8N_PROTOCOL=https`, `N8N_PORT=5678`, `WEBHOOK_URL=https://n8n.oostrandpark.com/`, `N8N_PROXY_HOPS=1` (Caddy is the single hop, so webhook/rate-limit logs see the real client IP) |
+| Database | `DB_TYPE=postgresdb` → `n8n-postgres:5432`, db/user `n8n` |
+| Timezone | `GENERIC_TIMEZONE` + `TZ` = `Europe/Amsterdam` (cron/schedule triggers fire local time) |
+| Telemetry | `N8N_DIAGNOSTICS_ENABLED=false` |
+| Ports | **none published** — reachable only through Caddy |
+
+### Storage split (deliberate)
+
+- **`n8n-pg-data` → `/srv/sv01-local/n8n-pg` (local disk, `70:70` mode `700`)**: the Postgres datadir. A relational database on NFS is fsync/locking trouble (the same failure class as the mmap crashes that moved MystNodes and Komodo-mongo to local disk). Postgres 18 also moved its default datadir, so `PGDATA=/var/lib/postgresql/data` is pinned explicitly to match the volume mount.
+- **`n8n-data` → `/volume1/k8sv2/n8n-data` (NFS)**: `/home/node/.n8n` — n8n config plus the **encryption key** that decrypts stored credentials. Small files, no mmap; keeping it on NFS means the key survives a host rebuild.
+
+!!! warning "Back up the encryption key or credentials are lost"
+    Stored credentials are encrypted with `N8N_ENCRYPTION_KEY` from `/srv/sv01-secrets/n8n.env` (also cached in `/home/node/.n8n/config`). Restoring a database dump without that key yields an instance that cannot decrypt any credential.
+
+### Why Postgres and not the default sqlite
+
+n8n ships sqlite as the default. sqlite in WAL mode is mmap-based, and this host has already lost a daemon to mmap-on-NFS (`bbolt` SIGBUS). Postgres is also n8n's recommended production backend, and it keeps the workflow data out of the container volume.
+
+## SSO gate
+
+The Caddy route is split:
+
+- `handle /webhook/*` and `handle /form/*` → `reverse_proxy n8n:5678` **without** `forward_auth`. External systems and public form visitors cannot present an Authelia cookie; gating those paths would make every webhook return a login page.
+- everything else (editor, REST API) → `import authelia` **plus** n8n's own owner account (n8n has no free OIDC/SSO — SAML/OIDC is an enterprise feature).
+
+Consequence: a webhook URL is a public URL. Give each webhook workflow its own secret (unguessable path segment, or a Header Auth credential), and keep `/webhook-test/*` in mind — test URLs are only reachable while the editor is listening and stay behind the wall.
+
+## First login
+
+1. Browse to https://n8n.oostrandpark.com (Authelia → n8n setup).
+2. n8n asks to create the **owner account** (email + name + password). This account is local to n8n, separate from Authelia — use the same email for clarity, but the password is n8n's own.
+3. Account password resets are not self-service by email (no SMTP configured here): reset via CLI, e.g. `sudo docker exec -it sv01-n8n n8n user-management:reset`.
+
+## Code nodes / task runners
+
+Code nodes run in n8n's **internal** task runner (`N8N_RUNNERS_MODE` default `internal`): the process is a child of the n8n container, no extra container. The upstream "sandbox stack" for n8n Assistant is deliberately **not** deployed — its `sandbox-runner-1` is `privileged` Docker-in-Docker, which is equivalent to root on sv01.
+
+## Operations
+
+- **Logs**: `sudo docker logs -f sv01-n8n`; central search in Grafana → *Logs sv01* (VictoriaLogs, `container_name:sv01-n8n`).
+- **Upgrade**: the image is **pinned** (n8n migrates its database on start and major versions have breaking changes). Bump the tag in `sv01/compose/docker-compose.yml`, commit, push; the sync unit recreates the container and n8n migrates itself. Take a `pg_dump` first for major bumps:
+  `sudo docker exec sv01-n8n-postgres pg_dump -U n8n n8n | gzip > /srv/sv01-backup/n8n-$(date +%F).sql.gz`
+- **Health**: `GET /healthz` inside the container (used by the healthcheck); Kuma monitor *n8n* watches the public route (302-tolerant: anonymous hits bounce off the Authelia wall). Label `autoheal=true` restarts the container when the healthcheck fails.
+- **DB check**: `sudo docker exec sv01-n8n-postgres psql -U n8n -d n8n -c '\dt'`.
+
+## Gotchas
+
+- Postgres runs as `user: "70:70"` on purpose: the official image drops privileges via `gosu`, which spins in a `sched_yield()` loop under this host's AppArmor/docker-default profile (same trap as mongo). Starting as the postgres uid skips the gosu branch.
+- The container is on the default compose network only; there is no LAN port. Local debugging is `sudo docker exec sv01-n8n wget -qO- http://127.0.0.1:5678/healthz`.
+- Workflows that need to reach LAN hosts (Homey, Mosquitto, Ollama) run inside the container network — 192.168.1.0/24 is reachable directly, no proxy.

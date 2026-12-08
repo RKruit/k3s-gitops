@@ -23,6 +23,11 @@
         href: https://grafana.oostrandpark.com
         server: local
         container: sv01-grafana
+    - n8n:
+        icon: n8n.png
+        href: https://n8n.oostrandpark.com
+        server: local
+        container: sv01-n8n
     - Docs:
         icon: mkdocs.png
         href: https://docs.oostrandpark.com
