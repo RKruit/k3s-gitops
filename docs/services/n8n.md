@@ -101,6 +101,16 @@ n8n exposes an MCP server at `/mcp-server/http`; Hermes uses it to create, edit,
 - **Per-workflow gate**: `search_workflows` sees previews of everything, but reading full data, executing or editing needs the workflow switched to `availableInMCP` (Workflows enabled page). Newly created workflows start with it off.
 - Pitfall: hand-rolled `curl` against the endpoint is a quoting trap (long JWT in a shell header, and a dropped `Content-Type` surfaces as `415`/`400` with an empty body). Use a real MCP client.
 
+## Workflows
+
+| Flow | Schedule | What it does |
+|---|---|---|
+| `Energie - dagrapport` | daily 07:00 | yesterday's energy books from VictoriaMetrics: grid in/out, battery kWh + saved € (`battery_discharge_eur − battery_charge_eur`), SOC range, PV, gas, cost, feed-in |
+| `Watchdog - dataversheid` | every 15 min | alarms when `energy_poller_last_push_ts`, `forecast_weather_age_s` or `nextenergy_prices_tomorrow_age_s` go stale; alert/recovery only on transition, state stored as `watchdog_bad{check}` in VictoriaMetrics, pushed **before** the Telegram gate |
+| `Dagrapport - homelab` | daily 08:00 | load/RAM/disk, running containers + any `docker_container_problem`, battery SOC, current price, cheapest and dearest hour of today |
+
+Folders: `Energie`, `Monitoring`, `Earnapp`. All three send to Telegram chat `7049024558` through the `Telegram account` credential.
+
 ## Operations
 
 - **Logs**: `sudo docker logs -f sv01-n8n`; central search in Grafana → *Logs sv01* (VictoriaLogs, `container_name:sv01-n8n`).
