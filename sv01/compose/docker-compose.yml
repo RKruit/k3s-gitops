@@ -929,6 +929,12 @@ services:
       N8N_INSTANCE_AI_SANDBOX_PROVIDER: n8n-sandbox
       N8N_SANDBOX_SERVICE_URL: http://sandbox-api:8080
       N8N_INSTANCE_AI_SEARXNG_URL: http://searxng:8080
+    # Loopback-only publish (09-12-2026): Hermes draait als host-proces, niet
+    # in dit compose-net, en moet de instance-level MCP-server kunnen bereiken
+    # (http://127.0.0.1:5678/mcp-server/http). 127.0.0.1 = onbereikbaar vanaf
+    # LAN/internet; Caddy praat nog steeds via de containernaam.
+    ports:
+      - "127.0.0.1:5678:5678"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5678/healthz || exit 1"]
       interval: 60s
