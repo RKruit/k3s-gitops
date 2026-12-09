@@ -1,0 +1,8 @@
+[Unit]
+Description=sv01 wekelijkse opruiming (skill sv01-maintenance)
+
+[Service]
+Type=oneshot
+User=rkruit
+Environment="PATH=/home/rkruit/.local/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ExecStart=/opt/sv01-config/sv01/scripts/sv01-cleanup.sh
