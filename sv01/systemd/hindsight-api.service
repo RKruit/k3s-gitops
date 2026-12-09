@@ -1,0 +1,19 @@
+[Unit]
+Description=Hindsight API (persistent daemon, bank hermes, poort 9177)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rkruit
+Environment="PATH=/home/rkruit/.local/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="HOME=/home/rkruit"
+EnvironmentFile=/home/rkruit/.hindsight/profiles/hermes.env
+Environment="HINDSIGHT_EMBED_DAEMON_IDLE_TIMEOUT=0"
+# openai pin: hindsight 0.10.3 passes an httpx.Timeout while openai>=3 uses httpx2 -> crash loop after any uv cache prune
+ExecStart=/home/rkruit/.local/bin/uv tool uvx --with "openai<3" hindsight-api@0.10.3 --port 9177
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
