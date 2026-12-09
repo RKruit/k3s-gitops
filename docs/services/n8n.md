@@ -17,7 +17,7 @@ related: [services/caddy.md, infra/nfs-storage.md, infra/secrets.md, services/up
 | Database | `DB_TYPE=postgresdb` → `n8n-postgres:5432`, db/user `n8n` |
 | Timezone | `GENERIC_TIMEZONE` + `TZ` = `Europe/Amsterdam` (cron/schedule triggers fire local time) |
 | Telemetry | `N8N_DIAGNOSTICS_ENABLED=false` |
-| Ports | **none published** — reachable only through Caddy |
+| Ports | `127.0.0.1:5678` **loopback-only** (for the MCP endpoint; unreachable from LAN/internet) + everything else through Caddy |
 
 ### Storage split (deliberate)
 
@@ -88,6 +88,18 @@ Four extra containers, all internal to the compose network (no published ports, 
 ## Code nodes / task runners
 
 Code nodes run in n8n's **internal** task runner (`N8N_RUNNERS_MODE` default `internal`): the process is a child of the n8n container, no extra container; `N8N_RUNNERS_MODE=external` is deprecated-but-working and would need a separate runner process. This is a different mechanism from the Assistant sandbox described above (the sandbox executes *Assistant*-generated code, not workflow Code nodes).
+
+## Building workflows from an AI agent (instance-level MCP)
+
+n8n exposes an MCP server at `/mcp-server/http`; Hermes uses it to create, edit, test and run workflows (and data tables) instead of the built-in assistant, which has no memory across sessions.
+
+- **Enable**: Settings → Instance-level MCP → *Enable MCP access* (DB flag `mcp.access.enabled`), then Connect → API key tab → copy the token. The token is a 272-char JWT with `aud: mcp-server-api`; the public `/api/v1` rejects it (400) — that is the wrong audience, not a broken key.
+- **Reach it locally**: Hermes runs as a host process, not on the compose network, so `sv01-n8n` publishes `127.0.0.1:5678` only. Use `http://127.0.0.1:5678/mcp-server/http`; no Caddy route, no Authelia bypass, nothing bound to the LAN.
+- **Token storage**: `/srv/sv01-secrets/n8n-mcp.env` (`N8N_MCP_TOKEN`, 600). The MCP client keeps its own copy at `~/.mcporter/mcporter.json` (600) — mcporter expands `${VAR}` at persist time, so the secret is inlined there; rotate both together.
+- **Client**: `mcporter` (via `npx`). Config lives at `~/.mcporter/mcporter.json` — *not* `config.json`, which is silently ignored and shows up as "Unknown MCP server".
+- **Useful tools**: `search_workflows`, `create_workflow`/`update_workflow`, `execute_workflow` (`mode: manual` runs the unpublished version), `get_user_preferences` (n8n's agentic preferences — fill these so even the built-in assistant follows conventions), data-table tools, skills/agents tools. 74 tools in total on 3.6.0.
+- **Per-workflow gate**: `search_workflows` sees previews of everything, but reading full data, executing or editing needs the workflow switched to `availableInMCP` (Workflows enabled page). Newly created workflows start with it off.
+- Pitfall: hand-rolled `curl` against the endpoint is a quoting trap (long JWT in a shell header, and a dropped `Content-Type` surfaces as `415`/`400` with an empty body). Use a real MCP client.
 
 ## Operations
 
