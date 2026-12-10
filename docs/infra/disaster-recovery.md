@@ -45,6 +45,34 @@ it step by step).
 - **The passphrase is the single point of failure.** It must be stored outside
   sv01 (Robert's password manager). Losing it makes every archive worthless.
 
+## Independent verification of the backup
+
+The backup script already smoke-tests the archive it just wrote, and pushes a
+dead-man's-switch ping to Kuma. That still leaves one blind spot: nothing
+outside the script looks at the archive, so a skipped job, a missing NAS mount or
+a shrunken archive can pass unnoticed.
+
+`sv01/scripts/backup_verify.py` (daily at 05:10 by `backup-verify.timer`,
+host-native systemd) does exactly that, independently:
+
+- picks the newest archive, decrypts it with the passphrase file and lists the
+  members (`gpg --decrypt | tar -tz`), ~1 s for a 22 MB archive;
+- requires the expected paths to be present (`/srv/sv01-secrets/n8n-mcp.env`,
+  `authelia.env`, `~/.hermes/{config.yaml,.env,skills,memories,cron/jobs.json}`);
+- reads the last run of `hermes-backup.service` (`Result`, `ExecMainStartTimestamp`);
+- writes `/var/lib/sv01-backup/verify.json` and pushes the metrics
+  `backup_verify_ok`, `backup_verify_timestamp`, `backup_archive_age_seconds`,
+  `backup_archive_size_bytes`, `backup_archives_total`, `backup_members_total`,
+  `backup_expected_missing`, `backup_job_result_ok`, `backup_job_age_seconds`
+  to VictoriaMetrics.
+
+The n8n flow **Back-up - verificatie** (`8D4YRfGiR2BMmpta`, daily 05:30) reads
+those series with `last_over_time(...[26h])` and alerts on Telegram only when
+something is wrong: verify failed, expected path missing, last job failed or
+older than 26 h, archive older than 8 days, fewer than 1000 members, an archive
+under 5 MB or under half the 14-day median, or no metrics at all (verifier dead).
+Silence means healthy.
+
 ## Why `~/.hermes` matters
 
 Verified with `findmnt`: `~/.hermes` sits on sv01's **local** disk, not on

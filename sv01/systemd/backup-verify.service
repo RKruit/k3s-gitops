@@ -1,0 +1,10 @@
+[Unit]
+Description=Controleer de Hermes-back-up op de NAS (archief leesbaar en compleet)
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/sv01-config/sv01/scripts/backup_verify.py
+TimeoutStartSec=600

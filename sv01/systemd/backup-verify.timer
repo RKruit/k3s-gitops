@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily backup verification (05:10)
+
+[Timer]
+OnCalendar=*-*-* 05:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
