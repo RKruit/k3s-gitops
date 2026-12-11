@@ -720,7 +720,9 @@ services:
     command: ["--config", "/etc/vector/vector.toml"]
 
   victoria-metrics:
-    image: victoriametrics/victoria-metrics:latest
+    # Gepind (11-12-2026): een storage-engine hoort niet ongevraagd te
+    # upgraden via diun; diun meldt nu alleen nog wijzigingen binnen deze tag.
+    image: victoriametrics/victoria-metrics:v1.158.0
     container_name: sv01-victoria-metrics
     restart: unless-stopped
     labels:
@@ -730,6 +732,12 @@ services:
       - "127.0.0.1:8428:8428"
     volumes:
       - vm-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8428/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     logging:
       driver: json-file
       options:

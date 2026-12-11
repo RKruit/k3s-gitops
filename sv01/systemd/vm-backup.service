@@ -1,0 +1,11 @@
+[Unit]
+Description=VictoriaMetrics snapshot naar de NAS (vm-data archief)
+After=network-online.target remote-fs.target docker.service
+Wants=network-online.target
+RequiresMountsFor=/mnt/nas/hermes_shared
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/sv01-config/sv01/scripts/vm_backup.sh
+TimeoutStartSec=900

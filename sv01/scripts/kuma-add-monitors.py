@@ -26,6 +26,9 @@ MONITORS = [
     # Kuma zelf ook draait.
     dict(COMMON, type="keyword", name="VictoriaLogs", url="http://127.0.0.1:9428/health",
          keyword="OK"),
+    # Metrics-store (11-12-2026): had als enige datastore geen monitor; /health
+    # antwoordt "OK" op 127.0.0.1:8428 (loopback-only, Kuma draait host-net).
+    dict(COMMON, type="http", name="VictoriaMetrics", url="http://127.0.0.1:8428/health"),
     dict(COMMON, type="http", name="Homepage", url="https://homepage.oostrandpark.com/"),
     # create AFTER Robert's unbound entry for the hostname (Kuma resolves
     # via unbound; runs only when the script below is executed on purpose)

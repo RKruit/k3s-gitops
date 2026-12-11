@@ -20,6 +20,7 @@ it step by step).
 | Hermes: config, `.env`, skills, scripts, memories, cron jobs | `~/.hermes` (local disk) | nightly backup archive |
 | Hermes gateway data (container profiles) | NFS `192.168.1.2:/volume1/k8sv2/hermes-data` | NFS (survives sv01) |
 | Grafana / VictoriaMetrics / Kuma / Beszel / todo data | NFS `/volume1/k8sv2/*` | NFS (survives sv01) |
+| VictoriaMetrics history | daily snapshot archive `/mnt/nas/hermes_shared/backups/vm/` (7 kept) | `tar -xzf` into a fresh `vm-data` volume |
 | Backups themselves | `/mnt/nas/hermes_shared/backups/hermes/` (NAS 192.168.1.2) | passphrase |
 | Homey, Cloudflare, OPNsense, Daikin bus, NextEnergy | external services | manual (see the skill, phase 6) |
 

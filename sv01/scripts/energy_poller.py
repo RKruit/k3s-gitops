@@ -63,6 +63,10 @@ HOMEY_NOTE = ""
 HOMEY_NOTE_TS = 0.0
 TOMORROW_FILE = "/var/lib/zendure-follow/prices-tomorrow.json"
 PRICE_ANCHORED = None     # (day, hourly-tuple) van de vandaag-prijs-ankers die al gepusht zijn
+# Bij welke uurwaarde is de hour="NU"-opruiming voor het laatst gedaan? Een
+# delete_series-call wist VM's rollup-result-cache, dus alleen bij een uurwissel
+# opruimen — niet elke 10 s (zie skill victoriametrics-ops).
+LAST_NU_CLEANUP_HOUR = None
 # morgendag-ankers (15-11-2026): de prijspanelen (3 kopieën) tonen na de
 # publicatie (±16:00) de komende dag. Drempels = P30/P70 over de gepubliceerde
 # set, met de pct-constanten uit de LIVE wet (in-sync met de regelaar en het
@@ -264,7 +268,7 @@ def refresh_weather():
 
 
 def scrape():
-    global HOMEY_NOTE, HOMEY_NOTE_TS, GAS_PUSHED_EUR, WEATHER_PUSHED_GEN, TOM_ANCHORED, PRICE_ANCHORED
+    global HOMEY_NOTE, HOMEY_NOTE_TS, GAS_PUSHED_EUR, WEATHER_PUSHED_GEN, TOM_ANCHORED, PRICE_ANCHORED, LAST_NU_CLEANUP_HOUR
     lines = []
     vals = {}
 
@@ -360,24 +364,29 @@ def scrape():
             # delete + re-anchor, anders vriezen die ankers op de oude
             # waarde (duplicate-tie: oudste sample wint).
             gen = (day, tuple(sorted((int(h), float(p)) for h, p in hourly.items())))
-            if PRICE_ANCHORED is None:
-                # eerste anchor na herstart: altijd delete + re-anchor (zoals
-                # GAS_PUSHED_EUR) — VM kan oudere waarden bij dezelfde ts
-                # hebben en de duplicate-tie zou die anders bevriezen
+            # Alleen bij een ECHTE wijziging (herstart, nieuwe dag,
+            # prijsrevisie) delete + re-anchor. De anchors zijn samples met
+            # een oude timestamp; elke push daarvan (en elke delete_series)
+            # wist VM's rollup-result-cache, dus de oude code die ze élke 10 s
+            # opnieuw stuurde hield de hele instantie ongecached.
+            if PRICE_ANCHORED != gen:
+                if PRICE_ANCHORED is None:
+                    # eerste anchor na herstart: altijd delete + re-anchor —
+                    # VM kan oudere waarden bij dezelfde ts hebben en de
+                    # duplicate-tie zou die anders bevriezen
+                    reason = "after restart"
+                elif PRICE_ANCHORED[0] != day:
+                    reason = "new day, fresh"
+                else:
+                    reason = "prices revised"
                 vm_delete_series(f'nextenergy_price_eur{{day="{day}"}}')
-                log(f"price anchors re-anchored after restart ({day})")
-            elif PRICE_ANCHORED[0] == day and PRICE_ANCHORED[1] != gen[1]:
-                vm_delete_series(f'nextenergy_price_eur{{day="{day}"}}')
-                log(f"price anchors re-anchored ({day})")
-            elif PRICE_ANCHORED[0] != day:
-                vm_delete_series(f'nextenergy_price_eur{{day="{day}"}}')
-                log(f"new day: anchors re-anchored fresh ({day})")
-            PRICE_ANCHORED = gen
-            base = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
-            for hstr, price in hourly.items():
-                h = int(hstr)
-                ts_ms = int((base + h * 3600) * 1000)
-                lines.append(f'nextenergy_price_eur{{day="{day}",hour="{h:02d}"}} {float(price)} {ts_ms}')
+                log(f"price anchors re-anchored {reason} ({day})")
+                PRICE_ANCHORED = gen
+                base = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
+                for hstr, price in hourly.items():
+                    h = int(hstr)
+                    ts_ms = int((base + h * 3600) * 1000)
+                    lines.append(f'nextenergy_price_eur{{day="{day}",hour="{h:02d}"}} {float(price)} {ts_ms}')
             cur = datetime.now(TZ).hour
             if str(cur) in hourly:
                 lines.append(f"nextenergy_price_current_eur {float(hourly[str(cur)])}")
@@ -406,7 +415,11 @@ def scrape():
             # cleanup: alle hour="NU"-staven met een andere aa_order weg
             # (VM-delete is sinds 13-11 ASYNC: kort kan de oude staaf nog ~
             # minuten zichtbaar zijn — bekend gedrag, geen fout).
-            vm_delete_series(f'nextenergy_price_hour{{aa_order!~"{cur_h:02d}",hour="NU"}}')
+            # Alleen bij een uurwissel: delete_series wist de rollup-cache,
+            # elke 10 s opruimen hield de instantie permanent ongecached.
+            if LAST_NU_CLEANUP_HOUR != cur_h:
+                vm_delete_series(f'nextenergy_price_hour{{aa_order!~"{cur_h:02d}",hour="NU"}}')
+                LAST_NU_CLEANUP_HOUR = cur_h
         if pr.get("fetched"):
             lines.append(f"nextenergy_prices_age_s {int(time.time() - float(pr['fetched']))}")
         # persoonlijk all-in gastarief (€/m³, dag-based) — the controller
@@ -422,13 +435,15 @@ def scrape():
         # re-anchored from scratch in this same push.
         if pr.get("gas_eur") is not None and day == today_str:
             gas_eur = float(pr["gas_eur"])
+            lines.append(f"nextenergy_gas_price_eur {gas_eur}")
+            # Anchors (24 uur-ts'en) alleen bij een gewijzigd tarief: het zijn
+            # past-dated samples en elke re-push wist de rollup-cache.
             if gas_eur != GAS_PUSHED_EUR and vm_delete_series("nextenergy_gas_price_eur"):
                 log(f"gas rate anchored fresh: {gas_eur}")
                 GAS_PUSHED_EUR = gas_eur
-            lines.append(f"nextenergy_gas_price_eur {gas_eur}")
-            gbase = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
-            for h in range(24):
-                lines.append(f"nextenergy_gas_price_eur {gas_eur} {int((gbase + h * 3600) * 1000)}")
+                gbase = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
+                for h in range(24):
+                    lines.append(f"nextenergy_gas_price_eur {gas_eur} {int((gbase + h * 3600) * 1000)}")
     except Exception as e:
         log(f"prices: {e}")
 
@@ -476,7 +491,7 @@ def scrape():
                            tuple(sorted((int(h), float(p))
                                         for h, p in hourly_t.items())),
                            c_cut, d_thr)
-                    if TOM_ANCHORED != gen or TOM_ANCHORED is None:
+                    if TOM_ANCHORED != gen:
                         # generatie-wissel: publicatie, prijsrevisie, mappingfix
                         # óf eerste anchor na herstart — eerst serieheel
                         # deleten (duplicate-tie), dan zelfde cycle opnieuw
@@ -487,16 +502,19 @@ def scrape():
                         TOM_ANCHORED = gen
                         log(f"tomorrow re-anchored: laad {c_cut} / ontlaad "
                             f"{d_thr} ({day}, rang-k={k_tom})")
-                    for h, p in sorted((int(h), float(p))
-                                       for h, p in hourly_t.items()):
-                        lines.append(
-                            f'nextenergy_price_eur{{day="{day}",hour="{h:02d}"}} '
-                            f"{p} {int((tbase + h * 3600) * 1000)}")
-                    for h in range(24):
-                        lines.append(f"controller_charge_threshold_tomorrow_eur "
-                                     f"{c_cut} {int((tbase + h * 3600) * 1000)}")
-                        lines.append(f"controller_discharge_threshold_tomorrow_eur "
-                                     f"{d_thr} {int((tbase + h * 3600) * 1000)}")
+                        # Ankers alleen bij de wissel pushen — elke 10 s
+                        # dezelfde (t.z.t. past-dated) samples sturen is
+                        # nutteloos en vult de import onnodig.
+                        for h, p in sorted((int(h), float(p))
+                                           for h, p in hourly_t.items()):
+                            lines.append(
+                                f'nextenergy_price_eur{{day="{day}",hour="{h:02d}"}} '
+                                f"{p} {int((tbase + h * 3600) * 1000)}")
+                        for h in range(24):
+                            lines.append(f"controller_charge_threshold_tomorrow_eur "
+                                         f"{c_cut} {int((tbase + h * 3600) * 1000)}")
+                            lines.append(f"controller_discharge_threshold_tomorrow_eur "
+                                         f"{d_thr} {int((tbase + h * 3600) * 1000)}")
             except Exception as e:
                 log(f"tomorrow anchors: {e}")
     except Exception as e:
@@ -514,10 +532,12 @@ def scrape():
             if gen != WEATHER_PUSHED_GEN and vm_delete_series("forecast_temp_c"):
                 log("forecast re-anchored")
                 WEATHER_PUSHED_GEN = gen
-            base = datetime.strptime(w["date"], "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
-            for hstr, temp in sorted(w["hourly"].items(), key=lambda kv: int(kv[0])):
-                ts_ms = int((base + int(hstr) * 3600) * 1000)
-                lines.append(f"forecast_temp_c {float(temp)} {ts_ms}")
+                # uur-ankers alleen bij een nieuwe forecast: past-dated
+                # samples elke 10 s herpushen wist de rollup-cache
+                base = datetime.strptime(w["date"], "%Y-%m-%d").replace(tzinfo=TZ).timestamp()
+                for hstr, temp in sorted(w["hourly"].items(), key=lambda kv: int(kv[0])):
+                    ts_ms = int((base + int(hstr) * 3600) * 1000)
+                    lines.append(f"forecast_temp_c {float(temp)} {ts_ms}")
             lines.append(f"forecast_weather_age_s "
                          f"{int(time.time() - float(w['fetched']))}")
         except Exception as e:
