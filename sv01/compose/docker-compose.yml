@@ -941,7 +941,9 @@ services:
       # wacht 1-119 min (random 08:00-10:00) en werd op het resume-moment
       # afgekapt zodra de wachttijd de limiet overschreed ("cancelled manually").
       # 10800 = 3 uur plafond voor per-workflow executionTimeout.
-      N8N_EXECUTIONS_TIMEOUT_MAX: "10800"
+      # n8n 3.x leest de kale naam, niet N8N_-geprefixed (gecontroleerd in
+      # @n8n/config executions.config.js: Env('EXECUTIONS_TIMEOUT_MAX')).
+      EXECUTIONS_TIMEOUT_MAX: "10800"
     # Loopback-only publish (09-12-2026): Hermes draait als host-proces, niet
     # in dit compose-net, en moet de instance-level MCP-server kunnen bereiken
     # (http://127.0.0.1:5678/mcp-server/http). 127.0.0.1 = onbereikbaar vanaf
