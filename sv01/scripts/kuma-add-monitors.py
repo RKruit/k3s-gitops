@@ -48,6 +48,12 @@ MONITORS = [
     # /webhook/* is SSO-vrij, dus deze monitor test bewust de UI-route.
     dict(COMMON, type="http", name="n8n", url="https://n8n.oostrandpark.com/",
          accepted_statuscodes=["200-299", "302-302"]),
+    # Hermes Webapp (15-12-2026): Desktop-workspace in de browser, geserveerd door
+    # de host-gateway op 172.18.0.1:9120 achter de Caddy-route. Kuma draait host-net
+    # en komt vanaf 192.168.1.10 binnen = Authelia-XFF-bypass, dus deze check meet
+    # de Caddy-route PLUS de gateway-listener (anoniem = 302 naar de Webapp-login).
+    dict(COMMON, type="http", name="Hermes Webapp", url="https://hermes.oostrandpark.com/",
+         accepted_statuscodes=["200-299", "302-302"]),
     dict(COMMON, type="http", name="Authelia", url="https://auth.oostrandpark.com/api/health"),
     dict(COMMON, type="http", name="GitHub webhook (hooks)", url="https://hooks.oostrandpark.com/"),
     dict(COMMON, type="http", name="Uptime Kuma", url="http://127.0.0.1:3001/",
