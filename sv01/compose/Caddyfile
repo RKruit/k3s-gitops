@@ -111,6 +111,19 @@ vault.oostrandpark.com {
 	reverse_proxy vault:8080
 }
 
+# Hermes Webapp (15-12-2026): Desktop-workspace in de browser, geserveerd door
+# de gateway op 172.18.0.1:9120 (docker-brug-gateway — alleen de Caddy-container
+# kan dat adres bereiken, het LAN niet). Eigen teken-in-gate = webapp-password;
+# daar bovenop de SSO-muur zoals elke UI-route. WebSockets gaan mee (Caddy
+# upgrade't automatisch), de forward_auth-check zit vóór de proxy.
+hermes.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	import authelia
+	reverse_proxy 172.18.0.1:9120
+}
+
 # n8n workflow automation (08-12-2026). Twee takken:
 # - /webhook/* en /form/* blijven BUITEN de SSO-muur: externe triggers en
 #   publieke formulieren kunnen geen Authelia-cookie meedoen. Beveilig zulke

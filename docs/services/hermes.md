@@ -26,6 +26,24 @@ related: [hosts/sv01.md, infra/network-dns.md]
 - squid.conf is mounted **as one full file** (no conf.d includes: upstream's default config whitelists "localnet" HTTP — 172.x falls under that).
 - Egress to the LAN is *impossible* even with a rogue config: no route + ACL double layer.
 
+## Webapp (browser workspace)
+
+Robert's own Hermes agent runs **on the host** (systemd user unit `hermes-gateway`), not in
+`sv01-hermes`; the container serves the separate Telegram bots for other people. The host gateway
+can also serve the Webapp — the Desktop workspace in a browser:
+
+- `webapp:` block in `~/.hermes/config.yaml`: `enabled: true`, `host: 172.18.0.1`, `port: 9120`,
+  `public_url: https://hermes.oostrandpark.com`. The compose bridge gateway address means only the
+  Caddy container can reach the listener — never the LAN, never the WAN directly.
+- Route `hermes.oostrandpark.com` → `172.18.0.1:9120` with `import authelia`, so the SSO wall sits
+  in front of the Webapp's own sign-in gate (`hermes webapp password`, stored as a scrypt hash in
+  `dashboard.basic_auth`). Both are needed: Authelia gates the URL, the Webapp password gates the
+  agent itself.
+- Toggle/repair: `hermes webapp --status` shows whether the gateway serves it; enabling or changing
+  the block needs a `hermes gateway restart` from a shell **outside** the gateway (the gateway
+  refuses to restart itself). `hermes dashboard` (port 9119) is the deprecated predecessor — do not
+  run both.
+
 ## Operations
 
 - Update: `sudo docker compose pull` manually — the timer pulls no images.
