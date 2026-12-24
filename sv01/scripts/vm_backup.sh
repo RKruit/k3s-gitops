@@ -19,7 +19,7 @@ KEEP=7
 STATE_DIR="/var/lib/sv01-backup"
 LOG="$STATE_DIR/vm-backup.log"
 IMPORT_URL="$VM_URL/api/v1/import/prometheus"
-STAMP="$(date +%Y%m%d-%H%M%S)"
+STAMP="$(date +%Y%m%d)"   # datum-only: backup-sentinel matcht PREFIXYYYYMMDD.tar.gz
 OUT="$DEST/vm-$STAMP.tar.gz"
 START="$(date +%s)"
 
