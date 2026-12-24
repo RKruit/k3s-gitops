@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup-sentinel audit van de VM-back-ups (05:20)
+
+[Timer]
+OnCalendar=*-*-* 05:20:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Backup Sentinel: keur de nieuwste VM-back-up op de NAS
+Documentation=https://github.com/RKruit/sv01-config
+After=network-online.target remote-fs.target
+Wants=network-online.target remote-fs.target
+
+[Service]
+Type=oneshot
+User=rkruit
+Group=rkruit
+Environment=HERMES_HOME=/home/rkruit/.hermes
+ExecStart=/opt/sv01-config/sv01/scripts/backup_sentinel_audit.py
+TimeoutStartSec=900
+Nice=10
+IOSchedulingClass=idle
