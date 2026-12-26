@@ -70,19 +70,40 @@ loopback publish is host-only, so an in-network plain-HTTP POST is the shortest
 path. `POST /api/beszel/test-notification` with that URL returns
 `{"err": false}`.
 
-## Reaching the phone
+## Reaching the phone: through the Cloudflare tunnel
 
-The app needs `https://ntfy.oostrandpark.com` plus the token. That hostname is
-LAN-only: public DNS for `*.oostrandpark.com` resolves to `192.168.1.10` (the
-Caddy box), so the app works at home and, away from home, only while Tailscale
-is active — sv01 advertises `192.168.1.0/24`, so the same name and cert keep
-working over the tunnel. Alerts to Kuma and Beszel are unaffected by this: they
-publish over loopback/compose DNS.
+`ntfy.oostrandpark.com` does **not** ride the LAN DNS trick the other hostnames
+use. It is published through the existing CF tunnel `sv01-hooks`, so the app
+works anywhere — no Tailscale, no certificate on the origin:
 
-Publishing the route through the Cloudflare tunnel instead would make it work
-anywhere without Tailscale, at the cost of exposing the topic endpoint to the
-internet (token-only). Not enabled by default — private-IP DNS is the house
-pattern.
+```
+ntfy.oostrandpark.com CNAME 36da8963-….cfargotunnel.com (proxied)
+  → CF edge (TLS terminates here)
+  → cloudflared container (host-net)
+  → ingress rule in sv01/compose/cloudflared/config.yaml
+  → http://localhost:8085  (the ntfy loopback publication — Caddy is not in this path)
+```
+
+Consequences worth knowing:
+
+- TLS is Cloudflare's; ntfy itself serves plain HTTP on the loopback and runs
+  with `behind-proxy: true` + `base-url: https://ntfy.oostrandpark.com`.
+- `web-root: disable` — with the hostname publicly reachable, a browser GET on
+  `/` returns 404 instead of a login shell. Clients only touch `/v1/…`.
+- Anonymous access is still 403 on both publish and read (`deny-all`); the only
+  thing the internet can reach is an endpoint that rejects everything without
+  the token.
+- The path is not latency-critical in a painful way: a health check through the
+  edge measured 17–27 ms from sv01 (edge ams06/ams08/ams15).
+- Alerts themselves never use this path: Kuma publishes to `127.0.0.1:8085`,
+  Beszel to `ntfy:80` inside the compose network. A tunnel or DNS problem makes
+  the phone quiet, not the alert route broken.
+- The Caddy route for the same hostname still exists and still works for any
+  resolver that maps the name to 192.168.1.10 — harmless, and the fallback if
+  the tunnel is ever pulled. Keep both in sync when the service changes.
+
+Renewing/rotating: the CNAME plus the ingress rule are the two moving parts
+(ingress in git, DNS in the CF zone). Nothing else references the hostname.
 
 ## Verification
 
