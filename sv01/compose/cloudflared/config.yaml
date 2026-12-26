@@ -10,5 +10,11 @@ ingress:
   # GitHub push-webhook → host-side receiver (systemd gh-webhook.service)
   - hostname: hooks.oostrandpark.com
     service: http://localhost:9100
+  # ntfy (26-12-2026): push-alerts vanaf elke locatie. Direct naar de
+  # loopback-publicatie van de ntfy-container — Caddy blijft er buiten, dus
+  # geen cert/hostname-afhankelijkheid in dit pad. Cloudflare termineert TLS;
+  # ntfy draait met behind-proxy: true en base-url https://…
+  - hostname: ntfy.oostrandpark.com
+    service: http://localhost:8085
   # verplichte catch-all
   - service: http_status:404
