@@ -105,6 +105,26 @@ Consequences worth knowing:
 Renewing/rotating: the CNAME plus the ingress rule are the two moving parts
 (ingress in git, DNS in the CF zone). Nothing else references the hostname.
 
+## Connecting the phone app
+
+The app's subscription dialog only offers a username/password pair (the
+"access token" field lives in `Settings → Advanced → Custom headers` in some
+builds only). Two combinations work, verified against the live server:
+
+| Username | Password | Result |
+|---|---|---|
+| *(empty)* | `tk_…` access token | **200** — token semantics through the simple dialog |
+| `rkruit` | the real password | 200 |
+| `rkruit` | `tk_…` access token | **401** — the server reads a token only from a Bearer header or from Basic auth with an *empty* username |
+
+So: leave the username field empty and paste the token as the password, or fill
+in both real credentials — never mix them. Server `https://ntfy.oostrandpark.com`,
+topic as in `NTFY_TOPIC`. A wrong topic subscribes silently to an empty topic, so
+a quiet phone with a healthy server usually means a typo.
+
+Confirmation that it worked: the server logs `subscribers=1` in the per-minute
+stats line and the token's `accessed from` timestamp moves.
+
 ## Verification
 
 ```bash
