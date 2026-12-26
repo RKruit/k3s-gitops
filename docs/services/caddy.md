@@ -32,6 +32,8 @@ tls {
 | kuma.oostrandpark.com | `192.168.1.10:3001` | Kuma runs host-net |
 | beszel.oostrandpark.com | `beszel:8090` | same docker network |
 | docs.oostrandpark.com | `docs:8000` | this docs site |
+| matrix.oostrandpark.com | `matrix-synapse:8008` | self-hosted Matrix homeserver; **no** forward_auth (clients authenticate with their own Matrix token — the wall would break Element X), LAN-only DNS ([Matrix](matrix.md)) |
+| element.oostrandpark.com | `element:80` | Element Web client for that homeserver, behind the gate ([Matrix](matrix.md)) |
 | homepage.oostrandpark.com | `homepage:3000` | same docker network |
 | tools.oostrandpark.com | `it-tools:80` | same docker network (stateless) |
 | vault.oostrandpark.com | `vault:8080` | Ansible Vault tool ([Ansible Vault](ansible-vault.md)) |

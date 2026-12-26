@@ -41,6 +41,9 @@ flowchart LR
         caddy --> vaulttool["Ansible Vault (vault)<br>encrypt/decrypt, no storage"]
         caddy --> grafana["Grafana dashboards"]
         caddy --> n8nauto["n8n workflow automation<br>+ Postgres (local datadir)"]
+        caddy --> matrix["Matrix Synapse :8008<br>federation off, LAN-only"]
+        caddy --> element["Element Web<br>(chat client)"]
+        matrix --- v9[("NFS matrix-data<br>+ local Postgres")]
         caddy --> frigate["Frigate NVR<br>(no cameras yet)"]
         coralusb["Coral USB EdgeTPU"] --> frigate
         grafana --> vm[("VictoriaMetrics :8428<br>loopback, poller push")]
@@ -114,6 +117,7 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`Logs (VictoriaLogs)`](services/victoria-logs.md) | Central log search on sv01: VictoriaLogs + Vector collector, LogsQL, 14-day retention, Grafana dashboard 'Logs sv01'. |
 | [`Metrics (VictoriaMetrics)`](services/victoria-metrics.md) | Metric store on sv01: single-node VictoriaMetrics, push-only ingestion, 3-year retention, Grafana datasource, snapshot backup and the cache-churn pitfall. |
 | [`ntfy (push alerts)`](services/ntfy.md) | Self-hosted push server on sv01 for monitoring alerts: deny-all auth with access tokens, no Authelia (app clients), Kuma native + Beszel via Shoutrrr. |
+| [`Matrix (chat)`](services/matrix.md) | Self-hosted Matrix homeserver (Synapse) + Element Web: private chat with the agent, no third party. |
 | [`Frigate (Coral NVR)`](services/frigate.md) | Frigate NVR on sv01 around the Coral USB EdgeTPU accelerator — detector-only for now (no cameras yet), git-managed config, data on NFS, route behind Authelia. |
 | [`Authelia`](services/authelia.md) | SSO provider on auth.oostrandpark.com: one account behind Caddy forward_auth on every UI route, XFF-based Kuma bypass, OIDC live for Beszel. |
 | [`Container-upkeep`](services/container-upkeep.md) | Automated container upkeep on sv01: daily image-update timer, autoheal (unhealthy restarts) and diun (update notifications via Telegram). |

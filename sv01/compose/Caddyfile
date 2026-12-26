@@ -56,6 +56,27 @@ docs.oostrandpark.com {
 	reverse_proxy docs:8000
 }
 
+# Matrix (2026-12-27): gesloten homeserver voor de agent-chat. GEEN Authelia:
+# Matrix-clients authenticeren met hun eigen access token, forward-auth zou de
+# client-API (en daarmee Element X) breken. De hostname heeft alleen een
+# LAN-DNS-record, dus dit is geen publieke blootstelling.
+matrix.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy matrix-synapse:8008
+}
+
+# Element Web (2026-12-27) als client voor dezelfde homeserver, wél achter de
+# SSO-poort zoals alle UI-routes.
+element.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	import authelia
+	reverse_proxy element:80
+}
+
 # Homepage (2026-10-26): dashboard met alle interne links.
 homepage.oostrandpark.com {
 	tls {

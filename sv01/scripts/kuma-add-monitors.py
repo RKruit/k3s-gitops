@@ -32,6 +32,12 @@ MONITORS = [
     # ntfy (26-12-2026): push-server voor de alerts. Loopback-URL, geen DNS/cert
     # nodig — de publieke route https://ntfy.oostrandpark.com is voor de app.
     dict(COMMON, type="http", name="ntfy", url="http://127.0.0.1:8085/v1/health"),
+    # Matrix (27-12-2026): gesloten homeserver voor de agent-chat. LAN-only DNS,
+    # dus deze twee pas draaien ná Robert's unbound-entries; Synapse antwoordt
+    # anoniem op /health, Element staat achter Authelia (302 = route up).
+    dict(COMMON, type="http", name="Matrix Synapse", url="https://matrix.oostrandpark.com/health"),
+    dict(COMMON, type="http", name="Element Web", url="https://element.oostrandpark.com/",
+         accepted_statuscodes=["200-299", "302-302"]),
     dict(COMMON, type="http", name="Homepage", url="https://homepage.oostrandpark.com/"),
     # create AFTER Robert's unbound entry for the hostname (Kuma resolves
     # via unbound; runs only when the script below is executed on purpose)

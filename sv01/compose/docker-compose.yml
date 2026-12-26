@@ -1127,6 +1127,112 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # --- Matrix (27-12-2026): zelf-gehoste chat i.p.v. Telegram -------------------
+  # Gesloten homeserver (federatie uit, registratie dicht). Caddy routeert
+  # matrix.oostrandpark.com -> matrix-synapse:8008; de loopback-publicatie is er
+  # alleen voor de Hermes-gateway op de HOST (die komt niet in het compose-net,
+  # dus zonder publicatie is de homeserver voor hem onbereikbaar).
+  matrix-postgres:
+    image: postgres:18-alpine
+    container_name: sv01-matrix-postgres
+    restart: unless-stopped
+    # postgres-uid van de alpine-image: slaat de gosu-branch van de entrypoint
+    # over (gosu/apparmor-spin, zie docs services/n8n.md).
+    user: "70:70"
+    # 🚨 Deze host se apparmor-stack breekt postgres' unix-socket-auth (backends
+    # blijven op 'authentication' hangen, geen DENIED in dmesg). Bewezen
+    # 08-12-2026 met n8n; gecompenseerd met non-root, cap_drop ALL, geen poorten.
+    security_opt:
+      - apparmor=unconfined
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    env_file: /srv/sv01-secrets/matrix.env
+    environment:
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      # LOKAAL, niet op NFS: postgres op NFS is onbetrouwbaar (locks/flock)
+      - matrix-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U synapse -d synapse"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  matrix-synapse:
+    image: matrixdotorg/synapse:v1.167.1
+    container_name: sv01-matrix-synapse
+    restart: unless-stopped
+    labels:
+      autoheal: "true"
+      diun.enable: "true"
+    # als de image-uid (991): dan slaat /start.py de chown-root-stap over — die
+    # hangt op deze host op NFS (bewezen 27-12-2026: 'Setting ownership on /data')
+    user: "991:991"
+    security_opt:
+      - apparmor=unconfined
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      matrix-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8008:8008"
+    volumes:
+      # homeserver.yaml + signing key + media_store — buiten git (secrets);
+      # patchen gebeurt met sv01/scripts/matrix-configure.py
+      - matrix-data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/health', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Element Web als client (geen losse file-bind: de map wordt gemount en bij
+  # start naar /app/config.json gekopieerd — een single-file bind zou stil
+  # stale raken).
+  element:
+    image: vectorim/element-web:v1.12.38
+    container_name: sv01-element
+    restart: unless-stopped
+    labels:
+      autoheal: "true"
+      diun.enable: "true"
+    command:
+      - sh
+      - -c
+      - cp /etc/element-web/config.json /app/config.json && exec nginx -g 'daemon off;'
+    volumes:
+      - ./element:/etc/element-web:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   # grafana + VM data — NFS per convention (fresh subdirs created 777
   # BEFORE first apply; see docs/infra/nfs-storage.md)
@@ -1232,6 +1338,23 @@ volumes:
       type: none
       o: bind
       device: /srv/sv01-local/myst-data
+
+  # Matrix/Synapse: homeserver.yaml, signing key en media_store — buiten git
+  # (secrets); NFS volgens conventie, media-store is gewoon file-I/O.
+  matrix-data:
+    driver: local
+    driver_opts:
+      type: nfs4
+      o: addr=192.168.1.2,rw,hard,timeo=600
+      device: ":/volume1/k8sv2/matrix-data"
+
+  # Postgres-datadir van Synapse — LOKAAL (postgres op NFS: locks/fdatasync)
+  matrix-pg-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/sv01-local/matrix-pg
 
   # ntfy state (cache.db + user.db, sqlite) — LOKAAL, niet op NFS
   ntfy-data-local:
