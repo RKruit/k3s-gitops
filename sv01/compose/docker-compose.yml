@@ -1150,6 +1150,9 @@ services:
     env_file: /srv/sv01-secrets/matrix.env
     environment:
       PGDATA: /var/lib/postgresql/data
+      # Synapse eist database-collation 'C' (anders: IncorrectDatabaseSetup).
+      # Geldt alleen bij initdb, dus de datadir moet leeg zijn bij de eerste start.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     volumes:
       # LOKAAL, niet op NFS: postgres op NFS is onbetrouwbaar (locks/flock)
       - matrix-pg-data:/var/lib/postgresql/data
@@ -1218,7 +1221,7 @@ services:
     command:
       - sh
       - -c
-      - cp /etc/element-web/config.json /app/config.json && exec nginx -g 'daemon off;'
+      - cp -f /etc/element-web/config.json /app/config.json && exec nginx -g 'daemon off;'
     volumes:
       - ./element:/etc/element-web:ro
     healthcheck:
