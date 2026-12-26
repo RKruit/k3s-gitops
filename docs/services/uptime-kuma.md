@@ -1,13 +1,13 @@
 ---
 title: Uptime Kuma
 type: service
-description: "Health checks + Telegram alerts (Kuma v2.5.7, host-net :3001): design choices, monitor set, API gotchas."
+description: "Health checks + ntfy alerts (Kuma v2.5.7, host-net :3001): design choices, monitor set, API gotchas."
 related: [runbooks/kuma-monitor.md, services/beszel.md]
 ---
 
 # Uptime Kuma 2.x
 
-`louislam/uptime-kuma:2` (v2.5.7) — health checks + Telegram alerts. UI on `:3001` and https://kuma.oostrandpark.com.
+`louislam/uptime-kuma:2` (v2.5.7) — health checks + ntfy alerts. UI on `:3001` and https://kuma.oostrandpark.com.
 
 ## Design choices
 
@@ -37,5 +37,5 @@ The v2 socket.io API is picky — the exact payload rules and the idempotent scr
 - Keyword checks need type `keyword` in v2: on type `http` the keyword field is stored but never evaluated (server/model/monitor.js:688) — such a monitor stays UP on a 200 response without the keyword (proven 2026-10-30).
 - A monitor added with a wrong `type` value (e.g. `tcp` instead of `port`) returns *Unknown Monitor Type* and that monitor's scheduler hangs — fix the type, don't just re-add.
 - Success on monitor-add is visible as immediate up/down beats at the 60 s interval.
-- API-added monitors do **not** inherit the isDefault notification: `kuma-add-monitors.py` links Telegram notification 1 idempotently via `editMonitor` — which expects `notificationIDList` as a **dict** (`{'1': True}`), not a JSON string (a string silently inserts id `'0'` and fails the FK constraint).
+- API-added monitors do **not** inherit the isDefault notification: `kuma-add-monitors.py` links the webhook (12) and ntfy (13) notifications idempotently via `editMonitor` — which expects `notificationIDList` as a **dict** (`{'12': True}`), not a JSON string (a string silently inserts id `'0'` and fails the FK constraint). Telegram (id 1) was unlinked from every monitor on 2026-12-26 and is no longer in `LINKED_NOTIFS`; the notification object stays behind as a dormant spare.
 - 🚨 **Duplicate webhook notifications (found + fixed 2026-11-29).** `notificationList` is only pushed once, right after `login`; an emit of `getNotifications` later returns nothing (no ack in v2.5.9). The script's dedupe therefore never saw the existing "Hermes Webhook" notification and created a fresh one on **every** run: by 29-11 there were **9** of them, each linked to every monitor — one DOWN meant nine POSTs to the agent route, i.e. nine triage runs. Fixed by registering the `notificationList` listener **before** `connect` and reusing that snapshot; the duplicates were removed via `deleteNotification` (kept id 1 Telegram + one webhook, every monitor now links exactly `[1, 12]`). Lesson: any Kuma script that reacts to push events must subscribe **before** login, and dedupe must never rely on a later request.

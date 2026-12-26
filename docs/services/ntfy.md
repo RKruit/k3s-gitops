@@ -9,9 +9,12 @@ related: [services/uptime-kuma.md, services/beszel.md, services/caddy.md, runboo
 
 `ntfy` (`binwiederhier/ntfy:v2.39.0`, container `sv01-ntfy`) is the push channel
 for monitoring alerts: Kuma POSTs to it natively, Beszel through a Shoutrrr URL,
-and the ntfy app on the phone subscribes to one topic. It replaces the Telegram
-bot for alerts; Telegram stays wired up in parallel until the new channel has
-proven itself for a while.
+and the ntfy app on the phone subscribes to one topic. It replaced the Telegram
+bot for alerts on 2026-12-26: the Telegram notification (id 1) was unlinked from
+every monitor that day and the object is dormant, so re-enabling is one line in
+`LINKED_NOTIFS`. The Hermes webhook (12) still drives the triage agent — and
+that agent still *answers* on Telegram, which is a separate channel from Kuma's
+notifications.
 
 Why ntfy: it is self-hosted (no account, no vendor holding the alert stream),
 Kuma supports it out of the box, and one topic is enough for the whole stack.
@@ -60,7 +63,7 @@ anonymous publish → 403, token publish → 200.
 `ntfyserverurl: http://127.0.0.1:8085` (loopback, so the alert path never
 depends on DNS or a certificate), `ntfyAuthenticationMethod: accessToken`,
 priority 4, priority 5 for down. Linked to every monitor through
-`kuma-add-monitors.py` (`LINKED_NOTIFS` = 1 Telegram, 12 webhook, 13 ntfy).
+`kuma-add-monitors.py` (`LINKED_NOTIFS` = 12 webhook + 13 ntfy; Telegram id 1 is deliberately out since 2026-12-26).
 
 **Beszel** — `settings.webhooks` holds two Shoutrrr URLs: the triage relay
 (`generic://172.18.0.1:8650/…&disabletls=yes`) and

@@ -96,7 +96,7 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | Page | Description |
 |---|---|
 | [`Caddy`](services/caddy.md) | Reverse proxy + TLS on sv01: custom cloudflare-DNS-01 image, route table, stale-mount and reload gotchas. |
-| [`Uptime Kuma`](services/uptime-kuma.md) | Health checks + Telegram alerts (Kuma v2.5.7, host-net :3001): design choices, monitor set, API gotchas. |
+| [`Uptime Kuma`](services/uptime-kuma.md) | Health checks + ntfy alerts (Kuma v2.5.7, host-net :3001): design choices, monitor set, API gotchas. |
 | [`Beszel`](services/beszel.md) | Host & container metrics: hub/agent wiring, unix-socket mode, PocketBase quirks, superuser admin. |
 | [`todo-app`](services/todo-app.md) | Private GHCR image at todo.oostrandpark.com; NFS data continuity with the old k3s PVC dir, image update path. |
 | [`Hermes + egress`](services/hermes.md) | Hermes gateway + squid egress: full isolation (no route, public-web-only proxy), host Ollama via bridge gateway. |

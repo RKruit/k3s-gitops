@@ -280,9 +280,12 @@ try:
 except Exception as ex:  # geen ntfy.env = Telegram-only, script mag niet stuk
     print("ntfy-notificatie overgeslagen:", ex, flush=True)
 
-LINKED_NOTIFS = {"1": True, str(nid): True}
+LINKED_NOTIFS = {str(nid): True}
 if ntfy_id:
     LINKED_NOTIFS[str(ntfy_id)] = True
+# Telegram (id 1) is er op 26-12-2026 bewust UIT: ntfy id 13 neemt het over.
+# De notificatie blijft bestaan (dormant) — terugzetten = "1" weer in deze set
+# en één run.
 print("link-notificaties:", sorted(LINKED_NOTIFS), flush=True)
 
 for mname in [m["name"] for m in MONITORS]:
