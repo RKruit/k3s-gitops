@@ -27,6 +27,17 @@ related: [services/uptime-kuma.md, infra/secrets.md, services/authelia.md]
 
 Superuser CLI: `docker exec sv01-beszel /beszel superuser upsert <email> <password>` — creds live in `/srv/sv01-secrets/beszel-admin.env` (same login works for UI + superuser API).
 
+## Alerts
+
+`settings.webhooks` of the admin record holds two Shoutrrr URLs (verified 2026-12-26):
+
+| URL | Path |
+|---|---|
+| `generic://172.18.0.1:8650/hook/<token>?template=json&disabletls=yes` | `beszel-alert-relay` → HMAC-signed POST to `127.0.0.1:8644/webhooks/beszel-alerts` → Hermes triage |
+| `ntfy://:<access-token>@ntfy:80/sv01-alerts-kx7m2q?scheme=http` | straight to the phone via ntfy (compose DNS, plain HTTP behind Caddy) |
+
+The triage answer of the `beszel-alerts` route is delivered to the same ntfy topic, so Telegram is out of the alert chain. Test a URL without waiting for a real alarm: `POST /api/beszel/test-notification {"url": "<shoutrrr-url>"}` → `{"err": false}`.
+
 ## Login / SSO (OIDC via Authelia)
 
 Since 2026-10-27 the login page also offers "Login via Authelia" (PocketBase OAuth2 on the `users` collection; client `beszel` defined in `/srv/sv01-secrets/authelia-oidc.yml`, redirect URI `https://beszel.oostrandpark.com/api/oauth2-redirect`).
