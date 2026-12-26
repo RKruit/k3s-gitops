@@ -36,6 +36,7 @@ tls {
 | tools.oostrandpark.com | `it-tools:80` | same docker network (stateless) |
 | vault.oostrandpark.com | `vault:8080` | Ansible Vault tool ([Ansible Vault](ansible-vault.md)) |
 | grafana.oostrandpark.com | `grafana:3000` | energy dashboards ([Grafana](grafana.md)) |
+| ntfy.oostrandpark.com | `ntfy:80` | push channel for alerts — deliberately **not** behind forward_auth: app clients send `Authorization: Bearer`, and the 302 wall breaks them; ntfy's own deny-all + access token is the lock ([ntfy](ntfy.md)) |
 | n8n.oostrandpark.com | `n8n:5678` | workflow automation; `handle /webhook/*` + `/form/*` skip forward_auth, the rest is behind the gate ([n8n](n8n.md)) |
 | frigate.oostrandpark.com | `https://frigate:8971` | NVR (Coral EdgeTPU, no cameras yet); 8971 serves TLS (nginx auto-signed) → skip-verify transport; Frigate's own login behind the gate ([Frigate](frigate.md)) |
 | auth.oostrandpark.com | `authelia:9091` | Authelia SSO portal — deliberately NO forward_auth (the login page must not require itself) |

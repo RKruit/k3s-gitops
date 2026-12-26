@@ -29,6 +29,9 @@ MONITORS = [
     # Metrics-store (11-12-2026): had als enige datastore geen monitor; /health
     # antwoordt "OK" op 127.0.0.1:8428 (loopback-only, Kuma draait host-net).
     dict(COMMON, type="http", name="VictoriaMetrics", url="http://127.0.0.1:8428/health"),
+    # ntfy (26-12-2026): push-server voor de alerts. Loopback-URL, geen DNS/cert
+    # nodig — de publieke route https://ntfy.oostrandpark.com is voor de app.
+    dict(COMMON, type="http", name="ntfy", url="http://127.0.0.1:8085/v1/health"),
     dict(COMMON, type="http", name="Homepage", url="https://homepage.oostrandpark.com/"),
     # create AFTER Robert's unbound entry for the hostname (Kuma resolves
     # via unbound; runs only when the script below is executed on purpose)
@@ -249,7 +252,37 @@ if wh is None:
         sys.exit("addNotification gaf geen id terug")
 else:
     nid = wh["id"]
+# ntfy-push (26-12-2026): tweede kanaal naast Telegram. De app op de telefoon
+# leest het topic met een access token; de publish-URL is de loopback-poort van
+# de ntfy-container (Kuma draait host-net), zodat er geen DNS/cert nodig is.
+# Topic + token staan buiten git in /srv/sv01-secrets/ntfy.env.
+NTFY_ENV = "/srv/sv01-secrets/ntfy.env"
+ntfy_id = None
+try:
+    nenv = read_env_file(NTFY_ENV)
+    NTFY_NOTIFICATION = {
+        "type": "ntfy", "name": "ntfy sv01",
+        "ntfyserverurl": "http://127.0.0.1:8085",
+        "ntfytopic": nenv.get("NTFY_TOPIC", ""),
+        "ntfyPriority": 4, "ntfyPriorityDown": 5,
+        "ntfyAuthenticationMethod": "accessToken",
+        "ntfyaccesstoken": nenv.get("NTFY_TOKEN", ""),
+        "ntfyUseTemplate": False, "applyExisting": False, "isDefault": False,
+    }
+    if NTFY_NOTIFICATION["ntfytopic"] and NTFY_NOTIFICATION["ntfyaccesstoken"]:
+        cur = next((n for n in notifs.values() if n.get("name") == "ntfy sv01"), None)
+        if cur is None:
+            r = sio.call("addNotification", (NTFY_NOTIFICATION, None), timeout=15)
+            print("addNotification ntfy ->", r, flush=True)
+            ntfy_id = r.get("id") if isinstance(r, dict) else None
+        else:
+            ntfy_id = cur["id"]
+except Exception as ex:  # geen ntfy.env = Telegram-only, script mag niet stuk
+    print("ntfy-notificatie overgeslagen:", ex, flush=True)
+
 LINKED_NOTIFS = {"1": True, str(nid): True}
+if ntfy_id:
+    LINKED_NOTIFS[str(ntfy_id)] = True
 print("link-notificaties:", sorted(LINKED_NOTIFS), flush=True)
 
 for mname in [m["name"] for m in MONITORS]:

@@ -64,6 +64,7 @@ nav:
       - n8n (automation): services/n8n.md
       - Logs (VictoriaLogs): services/victoria-logs.md
       - Metrics (VictoriaMetrics): services/victoria-metrics.md
+      - ntfy (push alerts): services/ntfy.md
       - Frigate (Coral NVR): services/frigate.md
       - Authelia: services/authelia.md
       - Container-upkeep: services/container-upkeep.md
