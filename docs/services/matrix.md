@@ -42,9 +42,17 @@ stays the noisy channel).
 - The Postgres container needs `security_opt: [apparmor=unconfined]`,
   `user: "70:70"` and `cap_drop: ALL` — same apparmor/gosu stack as
   [n8n](n8n.md); without it every backend hangs in `authentication`.
-- Element Web is mounted as a **directory** (`./element`) and copies
-  `config.json` into place at start. A single-file bind would silently go stale
-  after a git push.
+- Element Web is mounted as a **single file** (`./element/config.json:/app/config.json:ro`):
+  the image runs as user `nginx` and `/app` is root-owned, so a copy-at-start wrapper
+  fails (`cp: can't create '/app/config.json': File exists`). The file-bind means an
+  inode swap after a git push is invisible to the container — re-create it
+  (`sudo docker compose … up -d --force-recreate element`) after changing that file.
+- 🚨 Synapse refuses a database whose collation is not `C`
+  (`IncorrectDatabaseSetup: Database has incorrect collation of 'en_US.utf8'`). The
+  Postgres service therefore carries `POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"`.
+  That only applies at `initdb`: if the datadir was initialised before that line
+  existed, it must be emptied (the DB is empty anyway at that point) and Postgres
+  restarted — `allow_unsafe_locale: true` is the wrong kind of fix here.
 
 ## First-time setup (once)
 
@@ -68,21 +76,29 @@ stays the noisy channel).
    Postgres, sets `public_baseurl`/`serve_server_wellknown`, closes registration and
    strips federation resources. The secrets that `generate` wrote (macaroon,
    form_secret, registration_shared_secret, signing key) are left untouched.
-4. Start the stack, then create the one human account (registration is closed, so
-   this goes through the registration shared secret):
+4. Start the stack, then create **two** accounts (registration is closed, so this
+   goes through the registration shared secret). Robert is the human admin; the agent
+   gets its own account, because the adapter logs in as itself and answers DMs —
+   one shared account would echo the user's own messages back:
 
    ```bash
    sudo docker exec -it sv01-matrix-synapse register_new_matrix_user \
-     -c /data/homeserver.yaml -u rkruit -a http://127.0.0.1:8008
+     -c /data/homeserver.yaml -u rkruit -a http://127.0.0.1:8008           # human, admin
+   sudo docker exec -it sv01-matrix-synapse register_new_matrix_user \
+     -c /data/homeserver.yaml -u hermes --no-admin http://127.0.0.1:8008  # agent
    ```
 
-   Change that password in Element afterwards (Settings → General → Change password).
-5. Hand the agent a token: log in once over the loopback API with the same
-   credentials (`POST /_matrix/client/v3/login`), then put
+   Change both passwords in Element afterwards (Settings → General → Change password);
+   the generated ones live in `/srv/sv01-secrets/matrix.env` (rkruit, 600).
+5. Hand the agent the bot's token: log in over the loopback API as `@hermes`
+   (`POST /_matrix/client/v3/login`), set its display name to `Hermes`, then put
    `MATRIX_HOMESERVER=http://127.0.0.1:8008`,
-   `MATRIX_ACCESS_TOKEN=<token>` and
+   `MATRIX_ACCESS_TOKEN=<bot token>` and
    `MATRIX_ALLOWED_USERS=@rkruit:matrix.oostrandpark.com` in `~/.hermes/.env` and
-   restart the gateway (`hermes gateway restart` — the agent cannot do this itself).
+   restart the gateway **from a shell outside the gateway** (the agent's own
+   lifecycle guard blocks it from inside). The adapter enables itself as soon as
+   those variables are present — no `platforms.matrix` block is needed. Robert then
+   opens a DM with `@hermes`.
 
 ## Verification
 
