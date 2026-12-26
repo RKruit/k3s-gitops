@@ -1208,9 +1208,11 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Element Web als client (geen losse file-bind: de map wordt gemount en bij
-  # start naar /app/config.json gekopieerd — een single-file bind zou stil
-  # stale raken).
+  # Element Web als client. De image draait als user nginx en /app is root-owned,
+  # dus een config kopiëren bij start kan niet; het bestand wordt read-only op
+  # zijn eindplek gemount (single-file bind). Na een wijziging aan config.json:
+  # `up -d --force-recreate element` — de git-pull swapt de inode en de container
+  # blijft anders de oude bytes lezen.
   element:
     image: vectorim/element-web:v1.12.38
     container_name: sv01-element
@@ -1218,12 +1220,8 @@ services:
     labels:
       autoheal: "true"
       diun.enable: "true"
-    command:
-      - sh
-      - -c
-      - cp -f /etc/element-web/config.json /app/config.json && exec nginx -g 'daemon off;'
     volumes:
-      - ./element:/etc/element-web:ro
+      - ./element/config.json:/app/config.json:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
       interval: 60s
