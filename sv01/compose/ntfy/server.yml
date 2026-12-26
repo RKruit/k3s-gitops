@@ -17,8 +17,9 @@ auth-default-access: "deny-all"
 enable-signup: false
 enable-login: true
 
-# web-UI alleen als handig hulpmiddel; de alerts zelf lopen via de app.
-web-root: "app"
+# web-UI uit: de dienst hangt nu aan de publieke tunnel, en een browser-GET op /
+# hoort geen login-schil te serveren. De apps praten alleen met /v1/….
+web-root: "disable"
 
 # push-vertraging: niets (alerts zijn tijdkritisch)
 keepalive-interval: "45s"
