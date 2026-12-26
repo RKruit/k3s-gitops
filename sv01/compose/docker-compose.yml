@@ -349,6 +349,36 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # --- ntfy (26-12-2026): self-gehoste push i.p.v. de Telegram-bot ----------
+  # Kuma heeft ntfy native; Beszel gaat via Shoutrrr (ntfy://-URL). De app op
+  # de telefoon abonneert zich met een access token op één topic. Data LOKAAL
+  # (cache.db + user.db = sqlite) — niet op NFS. Auth/ACL: deny-all + user
+  # rkruit met token; Caddy-route staat BUITEN de Authelia-muur (zie Caddyfile).
+  ntfy:
+    image: binwiederhier/ntfy:v2.39.0
+    container_name: sv01-ntfy
+    restart: unless-stopped
+    command: ["serve"]
+    logging: *default-logging
+    labels:
+      diun.enable: "true"
+      autoheal: "true"
+    environment:
+      TZ: Europe/Amsterdam
+    # loopback-publicatie: Kuma draait host-net en de host-CLI test zo de
+    # dienst zonder Caddy ertussen. Naar buiten gaat alles via Caddy.
+    ports:
+      - "127.0.0.1:8085:80"
+    volumes:
+      - ./ntfy:/etc/ntfy:ro
+      - ntfy-data-local:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   # --- WhatsApp-bridge (2026-10-29): WAHA core (devlikeapro) — dagrapport-bot ---
   # Stuurt dagelijks de homelab-status naar Robert's WhatsApp (cronjob 07:00 →
   # ~/whatsapp/daily-report.py → POST /api/sendText). NOWEB-engine (Baileys,
@@ -1202,6 +1232,14 @@ volumes:
       type: none
       o: bind
       device: /srv/sv01-local/myst-data
+
+  # ntfy state (cache.db + user.db, sqlite) — LOKAAL, niet op NFS
+  ntfy-data-local:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/sv01-local/ntfy
 
   # EarnApp device identity + node state (uuid en co) — NFS volgens conventie;
   # persistent identity is een vendor-eis (leeg = orphan dashboard-devices)

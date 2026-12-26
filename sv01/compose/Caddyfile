@@ -165,3 +165,17 @@ authelia.oostrandpark.com {
 	import authelia
 	reverse_proxy authelia-admin:8080
 }
+
+# ntfy (26-12-2026): self-gehoste push voor monitoring-alerts — bewust
+# BUITEN de Authelia-muur. Reden: de ntfy-apps sturen hun access token in de
+# Authorization-header, en `import authelia` strip't die header bovendien
+# antwoordt de muur anoniem met een 302 naar de portal — een app kan dat niet
+# volgen en pushen zou stil stoppen. Eigen slot: ntfy auth-default-access
+# deny-all + één user (rkruit) met token; zonder token is de dienst
+# onbruikbaar (401) en is er ook geen web-UI om in te loggen.
+ntfy.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy ntfy:80
+}

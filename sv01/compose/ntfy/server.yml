@@ -1,0 +1,28 @@
+# ntfy server-config (sv01) — self-hosted push voor Kuma/Beszel-alerts.
+# Waarom eigen auth en geen Authelia: de ntfy-apps (Android/iOS/CLI) sturen een
+# access token in de Authorization-header. De Authelia-forward_auth-snippet
+# strip't die header en beantwoordt een anonieme request met een 302 naar de
+# portal; een app kan dat niet volgen. Beveiliging = deny-all + token.
+base-url: "https://ntfy.oostrandpark.com"
+listen-http: ":80"
+behind-proxy: true
+
+# state (cache + user.db) staat LOKAAL op /srv/sv01-local/ntfy: sqlite-bestand,
+# dus niet op NFS (zelfde regel als myst/mongo/authelia).
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "12h"
+attachment-cache-dir: ""
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+enable-signup: false
+enable-login: true
+
+# web-UI alleen als handig hulpmiddel; de alerts zelf lopen via de app.
+web-root: "app"
+
+# push-vertraging: niets (alerts zijn tijdkritisch)
+keepalive-interval: "45s"
+manager-interval: "1m"
+
+log-level: "info"
+log-format: "text"
