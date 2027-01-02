@@ -39,6 +39,7 @@ flowchart LR
         vector["Vector collector"] --> vlogs["VictoriaLogs :9428<br>(loopback)"]
         caddy --> ittools["IT-Tools (tools)"]
         caddy --> vaulttool["Ansible Vault (vault)<br>encrypt/decrypt, no storage"]
+        caddy --> bonsai["Bonsai Care<br>collection, photos, calendar"]
         caddy --> grafana["Grafana dashboards"]
         caddy --> n8nauto["n8n workflow automation<br>+ Postgres (local datadir)"]
         caddy --> matrix["Matrix Synapse :8008<br>federation off, LAN-only"]
@@ -112,6 +113,7 @@ Every page carries frontmatter: a `description` one-liner plus an optional `rela
 | [`Homepage`](services/homepage.md) | gethomepage dashboard on homepage.oostrandpark.com: stateless config in git, status-dots via docker.sock, Kuma status-page widget. |
 | [`IT-Tools`](services/it-tools.md) | Stateless dev/web toolbox on tools.oostrandpark.com: wiring, history (k3s → compose), Kuma monitor. |
 | [`Ansible Vault`](services/ansible-vault.md) | Self-hosted encrypt/decrypt UI + JSON API on vault.oostrandpark.com, wrapping the ansible-vault CLI — no storage, no request logging. |
+| [`Bonsai Care`](services/bonsai.md) | FastAPI + SQLite care planner for the bonsai collection on bonsai.oostrandpark.com: trees, notes, photos, monthly do/avoid calendar per species; SQLite local, photos on NFS. |
 | [`Grafana`](services/grafana.md) | Grafana + VictoriaMetrics on sv01: energy dashboards fed by a 10-second host poller (P1, Zendure, controller, Homey/SolarEdge, NextEnergy prices); provisioning in git, route behind Authelia, databases on NFS. |
 | [`n8n (automation)`](services/n8n.md) | n8n 3.6.0 on n8n.oostrandpark.com: editor with a dedicated Postgres (local datadir), config on NFS, webhooks/forms outside the Authelia gate, and the AI Assistant on the host Ollama endpoint with a bundled code sandbox (privileged DinD runner) plus SearXNG web search. |
 | [`Logs (VictoriaLogs)`](services/victoria-logs.md) | Central log search on sv01: VictoriaLogs + Vector collector, LogsQL, 14-day retention, Grafana dashboard 'Logs sv01'. |

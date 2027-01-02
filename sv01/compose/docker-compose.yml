@@ -324,6 +324,41 @@ services:
       retries: 3
       start_period: 20s
 
+  # --- Bonsai Care (2026-01-02): verzorgings-app voor de bonsai-collectie ---
+  # FastAPI + Jinja, SQLite. Data: SQLite LOKAAL (WAL + mmap = geen NFS,
+  # zelfde klasse als de myst/mongo-crashes), foto's op NFS.
+  # Code uit de git-checkout gemount: een push landt zonder rebuild, alleen
+  # een dependency-bump vraagt `docker compose build bonsai`.
+  bonsai:
+    build: ./bonsai
+    image: sv01-bonsai
+    container_name: sv01-bonsai
+    logging: *default-logging
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    user: "1000:1000"
+    volumes:
+      - ./bonsai:/app:ro
+      - bonsai-local:/data
+      - bonsai-photos:/data/photos
+    environment:
+      TZ: Europe/Amsterdam
+      BONSAI_DB: /data/bonsai.db
+      BONSAI_PHOTOS: /data/photos
+    labels:
+      autoheal: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   # --- GitHub push-deploy (2026-10-27): Cloudflare Tunnel-connector ---
   # Connector voor CF-tunnel 'sv01-hooks': routet GitHub-webhook-POST's naar de
   # host-side receiver (systemd gh-webhook.service, 127.0.0.1:9100) die de
@@ -1304,6 +1339,21 @@ volumes:
       type: nfs4
       o: addr=192.168.1.2,rw,hard,timeo=600
       device: ":/volume1/k8sv2/kuma-data"
+
+  # Bonsai Care: SQLite LOKAAL (WAL/mmap op NFS = corruptierisico), foto's NFS.
+  bonsai-local:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/sv01-local/bonsai
+
+  bonsai-photos:
+    driver: local
+    driver_opts:
+      type: nfs4
+      o: addr=192.168.1.2,rw,hard,timeo=600
+      device: ":/volume1/k8sv2/bonsai-photos"
 
   beszel-data:
     driver: local

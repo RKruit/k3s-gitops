@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}{{ tree.name }}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Kruimelpad">
+  <a href="/">Collectie</a> <span aria-hidden="true">/</span> <span>{{ tree.name }}</span>
+</nav>
+
+<section class="detail-head">
+  <div>
+    <p class="eyebrow">{{ family_labels.get(tree.species_family, 'Soort onbekend') }}{% if tree.archived %} · gearchiveerd{% endif %}</p>
+    <h1>{{ tree.name }}</h1>
+    <p class="species-line">
+      {% if tree.species_slug %}
+      <a href="/soorten/{{ tree.species_slug }}">{{ tree.species_name }}</a>
+      {% else %}
+      Soort onbekend
+      {% endif %}
+    </p>
+    <div class="meta-row">
+      <span class="badge badge-{{ tree.indoor_outdoor }}">{{ place_labels.get(tree.indoor_outdoor, tree.indoor_outdoor) }}</span>
+      {% if tree.pot %}<span class="meta">Pot: {{ tree.pot }}</span>{% endif %}
+      {% if tree.substrate %}<span class="meta">Substraat: {{ tree.substrate }}</span>{% endif %}
+      {% if tree.age_years %}<span class="meta">Leeftijd: {{ tree.age_years }} jaar</span>{% endif %}
+      {% if tree.acquired %}<span class="meta">Verworven: {{ tree.acquired|nl_date }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="detail-actions">
+    {% if tree.archived %}
+    <form method="post" action="/trees/{{ tree.id }}/unarchive">
+      <button class="btn btn-ghost" type="submit">Uit archief halen</button>
+    </form>
+    {% else %}
+    <form method="post" action="/trees/{{ tree.id }}/archive">
+      <button class="btn btn-ghost" type="submit">Archiveren</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/trees/{{ tree.id }}/delete" data-confirm="Weet je zeker dat je deze boom met alle notities, verzorging en foto's wilt verwijderen?">
+      <button class="btn btn-danger" type="submit">Verwijderen</button>
+    </form>
+  </div>
+</section>
+
+{% if warnings %}
+<section class="warnings">
+  {% for warning in warnings %}
+  <div class="warning warning-{{ warning.level }}">
+    <strong>{{ warning.title }}</strong>
+    <span>{{ warning.detail }}</span>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Deze maand</h2>
+      <span class="badge badge-month">{{ month_names[current_month - 1] }}</span>
+    </div>
+    <h3 class="subhead">Doen</h3>
+    {% if tasks %}
+    <ul class="task-list">
+      {% for task in tasks %}
+      <li class="task {% if task.done %}is-done{% endif %}">
+        <span class="check" aria-hidden="true">{% if task.done %}✓{% else %}○{% endif %}</span>
+        <div>
+          <p class="task-title">
+            {{ task.title }}
+            <span class="level level-{{ task.level }}">{{ 'moet' if task.level == 'must' else 'kan' }}</span>
+          </p>
+          <p class="task-detail">{{ task.detail }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Geen taken voor deze maand{% if not tree.species_slug %} (soort onbekend){% endif %}.</p>
+    {% endif %}
+    {% if avoid %}
+    <h3 class="subhead">Vermijden</h3>
+    <ul class="avoid-list">
+      {% for item in avoid %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Profiel</h2>
+    </div>
+    <dl class="profile-list">
+      <div><dt>Laatste verpotting</dt><dd>{{ tree.last_repot|nl_date }}</dd></div>
+      <div><dt>Laatste mest</dt><dd>{{ tree.last_fertilized|nl_date }}</dd></div>
+      <div><dt>Verworven</dt><dd>{{ tree.acquired|nl_date }}</dd></div>
+      <div><dt>Toegevoegd</dt><dd>{{ tree.created_at[:10]|nl_date }}</dd></div>
+    </dl>
+    {% if tree.notes %}
+    <h3 class="subhead">Omschrijving</h3>
+    <p class="prose">{{ tree.notes }}</p>
+    {% endif %}
+    <details class="edit-panel">
+      <summary class="btn btn-ghost">Boom bewerken</summary>
+      <form class="form-grid" method="post" action="/trees/{{ tree.id }}/edit">
+        <label class="field">
+          <span>Naam</span>
+          <input type="text" name="name" value="{{ tree.name }}" required>
+        </label>
+        <label class="field">
+          <span>Soort</span>
+          <select name="species_id">
+            {% for s in species_rows %}
+            <option value="{{ s.id }}" {% if s.id == tree.species_id %}selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span>Binnen / buiten</span>
+          <select name="indoor_outdoor">
+            <option value="buiten" {% if tree.indoor_outdoor == 'buiten' %}selected{% endif %}>Buiten</option>
+            <option value="binnen" {% if tree.indoor_outdoor == 'binnen' %}selected{% endif %}>Binnen</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Leeftijd (jaar)</span>
+          <input type="number" name="age_years" min="0" step="1" value="{{ tree.age_years or '' }}">
+        </label>
+        <label class="field">
+          <span>Pot</span>
+          <input type="text" name="pot" value="{{ tree.pot or '' }}">
+        </label>
+        <label class="field">
+          <span>Substraat</span>
+          <input type="text" name="substrate" value="{{ tree.substrate or '' }}">
+        </label>
+        <label class="field">
+          <span>Laatste verpotting</span>
+          <input type="date" name="last_repot" value="{{ tree.last_repot or '' }}">
+        </label>
+        <label class="field">
+          <span>Laatste mest</span>
+          <input type="date" name="last_fertilized" value="{{ tree.last_fertilized or '' }}">
+        </label>
+        <label class="field">
+          <span>Verworven</span>
+          <input type="date" name="acquired" value="{{ tree.acquired or '' }}">
+        </label>
+        <label class="field field-wide">
+          <span>Omschrijving</span>
+          <textarea name="notes" rows="3">{{ tree.notes or '' }}</textarea>
+        </label>
+        <div class="form-actions field-wide">
+          <button class="btn btn-primary" type="submit">Opslaan</button>
+        </div>
+      </form>
+    </details>
+  </section>
+</div>
+
+<section class="card section-block" id="notities">
+  <div class="card-head">
+    <h2>Notities</h2>
+    <span class="muted">{{ notes|length }} {{ 'notitie' if notes|length == 1 else 'notities' }}</span>
+  </div>
+  <form class="inline-form" method="post" action="/trees/{{ tree.id }}/notes">
+    <label class="field field-date">
+      <span>Datum</span>
+      <input type="date" name="date" value="{{ today.isoformat() }}">
+    </label>
+    <label class="field field-kind">
+      <span>Soort</span>
+      <select name="kind">
+        {% for kind in kinds %}<option value="{{ kind }}">{{ kind_labels[kind] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field field-grow">
+      <span>Notitie</span>
+      <textarea name="text" rows="2" required placeholder="Wat valt op aan deze boom?"></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Toevoegen</button>
+    </div>
+  </form>
+
+  {% if notes %}
+  <ol class="timeline">
+    {% for note in notes %}
+    <li class="timeline-item">
+      <div class="timeline-marker" aria-hidden="true"></div>
+      <div class="timeline-body">
+        <div class="timeline-head">
+          <span class="note-kind kind-{{ note.kind }}">{{ kind_labels.get(note.kind, note.kind) }}</span>
+          <time datetime="{{ note.date }}">{{ note.date|nl_date }}</time>
+          <form method="post" action="/notes/{{ note.id }}/delete" data-confirm="Deze notitie verwijderen?">
+            <button class="icon-btn" type="submit" aria-label="Notitie verwijderen">×</button>
+          </form>
+        </div>
+        <p class="prose">{{ note.text }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted empty-line">Nog geen notities. Leg hier waarnemingen en verzorging vast.</p>
+  {% endif %}
+</section>
+
+<section class="card section-block" id="verzorging">
+  <div class="card-head">
+    <h2>Verzorging</h2>
+    <span class="muted">{{ care_rows|length }} {{ 'vermelding' if care_rows|length == 1 else 'vermeldingen' }}</span>
+  </div>
+  <form class="inline-form" method="post" action="/trees/{{ tree.id }}/care">
+    <label class="field field-date">
+      <span>Datum</span>
+      <input type="date" name="date" value="{{ today.isoformat() }}">
+    </label>
+    <label class="field field-kind">
+      <span>Actie</span>
+      <select name="action">
+        {% for action in actions %}<option value="{{ action }}">{{ action_labels[action] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field field-grow">
+      <span>Details</span>
+      <input type="text" name="details" placeholder="Bijv. verpot in akadama, wortels 1/3 terug">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Vastleggen</button>
+    </div>
+  </form>
+
+  {% if care_rows %}
+  <ul class="care-list">
+    {% for entry in care_rows %}
+    <li>
+      <span class="care-date">{{ entry.date|nl_date }}</span>
+      <span class="care-action">{{ action_labels.get(entry.action, entry.action) }}</span>
+      <span class="care-details">{{ entry.details or '—' }}</span>
+      <form method="post" action="/care/{{ entry.id }}/delete" data-confirm="Deze verzorging verwijderen?">
+        <button class="icon-btn" type="submit" aria-label="Verzorging verwijderen">×</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted empty-line">Nog geen verzorging vastgelegd.</p>
+  {% endif %}
+</section>
+
+<section class="card section-block" id="fotos">
+  <div class="card-head">
+    <h2>Foto's</h2>
+    <span class="muted">{{ photos|length }} {{ 'foto' if photos|length == 1 else "foto's" }}</span>
+  </div>
+  <form class="inline-form" method="post" action="/trees/{{ tree.id }}/photos" enctype="multipart/form-data">
+    <label class="field field-grow">
+      <span>Foto's toevoegen (jpeg, png of webp · max. 15 MB per foto · max. 10 per keer)</span>
+      <input type="file" name="files" accept="image/jpeg,image/png,image/webp" multiple required>
+    </label>
+    <label class="field">
+      <span>Bijschrift (optioneel, voor alle foto's)</span>
+      <input type="text" name="caption" placeholder="Bijv. na het verpotten">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Uploaden</button>
+    </div>
+  </form>
+
+  {% if photos %}
+  <div class="gallery">
+    {% for photo in photos %}
+    <figure class="photo">
+      <a href="/photos/{{ photo.filename }}" data-lightbox>
+        <img src="/photos/thumbs/{{ photo.filename|thumb }}" alt="{{ photo.caption or ('Foto van ' ~ tree.name) }}" loading="lazy">
+      </a>
+      <figcaption>
+        <form class="photo-form" method="post" action="/photos/{{ photo.id }}/edit">
+          <label class="field">
+            <span>Bijschrift</span>
+            <input type="text" name="caption" value="{{ photo.caption or '' }}" placeholder="Bijv. na het verpotten">
+          </label>
+          <label class="field">
+            <span>Genomen op</span>
+            <input type="date" name="taken_at" value="{{ photo.taken_at or '' }}">
+          </label>
+          <div class="photo-actions">
+            <button class="btn btn-small btn-ghost" type="submit">Opslaan</button>
+          </div>
+        </form>
+        <form method="post" action="/photos/{{ photo.id }}/delete" data-confirm="Deze foto verwijderen?">
+          <button class="icon-btn" type="submit" aria-label="Foto verwijderen">×</button>
+        </form>
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted empty-line">Nog geen foto's.</p>
+  {% endif %}
+</section>
+{% endblock %}

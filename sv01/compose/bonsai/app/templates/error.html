@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ status }}{% endblock %}
+
+{% block content %}
+<section class="empty card">
+  <p class="empty-emoji" aria-hidden="true">🍂</p>
+  <h1>{{ status }}</h1>
+  <p>{{ message }}</p>
+  <p><a class="btn btn-primary" href="/">Terug naar de collectie</a></p>
+</section>
+{% endblock %}

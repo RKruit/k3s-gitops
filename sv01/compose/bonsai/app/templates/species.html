@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Soorten{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Naslag</p>
+    <h1>Soorten</h1>
+    <p class="summary">{{ species_count }} soorten met een volledige jaarkalender.</p>
+  </div>
+</section>
+
+{% for family, items in grouped.items() %}
+{% if items %}
+<section class="family-block">
+  <h2 class="family-heading">
+    <span aria-hidden="true">{{ family_emoji.get(family, '🌱') }}</span>
+    {{ family_labels.get(family, family) }}
+  </h2>
+  <div class="species-grid">
+    {% for item in items %}
+    <a class="card species-card" href="/soorten/{{ item.species.slug }}">
+      <div class="card-head">
+        <h3>{{ item.species.name }}</h3>
+        <span class="badge badge-month">{{ item.trees }} {{ 'boom' if item.trees == 1 else 'bomen' }}</span>
+      </div>
+      <p class="prose">{{ item.species.summary }}</p>
+      {% if item.species.aliases %}
+      <p class="aliases muted">{{ item.species.aliases }}</p>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endfor %}
+{% endblock %}

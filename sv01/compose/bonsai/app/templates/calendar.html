@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Kalender · {{ month_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Jaarkalender {{ current_year }}</p>
+    <h1>{{ month_name|capitalize }}</h1>
+    <p class="summary">Wat kan deze maand per boom, en wat kun je beter laten.</p>
+  </div>
+  <div class="month-nav">
+    <a class="btn btn-ghost" href="/calendar?month={{ prev_month }}" aria-label="Vorige maand">←</a>
+    <a class="btn btn-ghost" href="/calendar">Vandaag</a>
+    <a class="btn btn-ghost" href="/calendar?month={{ next_month }}" aria-label="Volgende maand">→</a>
+  </div>
+</section>
+
+<div class="month-strip" role="navigation" aria-label="Maanden">
+  {% for m in range(1, 13) %}
+  <a href="/calendar?month={{ m }}" class="month-chip {% if m == selected_month %}active{% endif %}">{{ month_names[m - 1][:3] }}</a>
+  {% endfor %}
+</div>
+
+{% for family, items in groups.items() %}
+{% if items %}
+<section class="family-block">
+  <h2 class="family-heading">
+    <span aria-hidden="true">{{ family_emoji.get(family, '🌱') }}</span>
+    {{ family_labels.get(family, family) }}
+    <span class="muted">· {{ items|length }} {{ 'boom' if items|length == 1 else 'bomen' }}</span>
+  </h2>
+  <div class="calendar-grid">
+    {% for item in items %}
+    <article class="card tree-month">
+      <div class="card-head">
+        <h3><a href="/trees/{{ item.tree.id }}">{{ item.tree.name }}</a></h3>
+        <span class="badge badge-{{ item.tree.indoor_outdoor }}">{{ place_labels.get(item.tree.indoor_outdoor, item.tree.indoor_outdoor) }}</span>
+      </div>
+      <p class="species-line">{{ item.tree.species_name or 'Soort onbekend' }}</p>
+      {% if item.tasks %}
+      <ul class="task-list task-list-compact">
+        {% for task in item.tasks %}
+        <li class="task {% if task.done %}is-done{% endif %}">
+          <span class="check" aria-hidden="true">{% if task.done %}✓{% else %}○{% endif %}</span>
+          <div>
+            <p class="task-title">{{ task.title }} <span class="level level-{{ task.level }}">{{ 'moet' if task.level == 'must' else 'kan' }}</span></p>
+            <p class="task-detail">{{ task.detail }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">Geen taken voor deze maand.</p>
+      {% endif %}
+      {% if item.avoid %}
+      <details class="avoid-details">
+        <summary>Vermijden deze maand</summary>
+        <ul class="avoid-list">
+          {% for entry in item.avoid %}<li>{{ entry }}</li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endfor %}
+
+<section class="family-block">
+  <h2 class="family-heading">Soortenreferentie · {{ month_name }}</h2>
+  <div class="card table-wrap">
+    <table class="reference-table">
+      <thead>
+        <tr><th scope="col">Soort</th><th scope="col">Doen</th><th scope="col">Vermijden</th></tr>
+      </thead>
+      <tbody>
+        {% for row in reference %}
+        <tr>
+          <td class="ref-species">
+            <a href="/soorten/{{ row.species.slug }}">{{ row.species.name }}</a>
+            <span class="muted ref-family">{{ family_labels.get(row.species.family, row.species.family) }}</span>
+          </td>
+          <td>
+            <ul class="ref-list">
+              {% for task in row.do %}<li>{{ task.title }}</li>{% endfor %}
+            </ul>
+          </td>
+          <td>
+            {% if row.avoid %}
+            <ul class="ref-list ref-avoid">
+              {% for entry in row.avoid %}<li>{{ entry }}</li>{% endfor %}
+            </ul>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

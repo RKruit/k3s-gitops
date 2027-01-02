@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ species.name }}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Kruimelpad">
+  <a href="/soorten">Soorten</a> <span aria-hidden="true">/</span> <span>{{ species.name }}</span>
+</nav>
+
+<section class="detail-head">
+  <div>
+    <p class="eyebrow">{{ family_labels.get(species.family, species.family) }}</p>
+    <h1>{{ species.name }}</h1>
+    <p class="prose lead">{{ species.summary }}</p>
+    {% if species.aliases %}<p class="aliases muted">{{ species.aliases }}</p>{% endif %}
+    <div class="meta-row">
+      {% if repot_months %}
+      <span class="meta">Verpotvenster:
+        {% for m in repot_months %}{{ month_names[m - 1] }}{% if not loop.last %}, {% endif %}{% endfor %}
+      </span>
+      {% endif %}
+      <span class="meta">{{ tree_count }} {{ 'boom' if tree_count == 1 else 'bomen' }} in de collectie</span>
+    </div>
+  </div>
+</section>
+
+{% if trees %}
+<section class="card section-block">
+  <div class="card-head"><h2>Bomen met deze soort</h2></div>
+  <ul class="tree-link-list">
+    {% for tree in trees %}
+    <li><a href="/trees/{{ tree.id }}">{{ tree.name }}</a> <span class="muted">· {{ place_labels.get(tree.indoor_outdoor, tree.indoor_outdoor) }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="family-block">
+  <h2 class="family-heading">Jaarkalender</h2>
+  <div class="year-grid">
+    {% for entry in months %}
+    <article class="card month-card {% if entry.month == current_month %}is-current{% endif %}">
+      <div class="card-head">
+        <h3>{{ entry.name|capitalize }}</h3>
+        {% if entry.month == current_month %}<span class="badge badge-month">nu</span>{% endif %}
+      </div>
+      <ul class="ref-list">
+        {% for task in entry.do %}
+        <li>
+          <span class="level level-{{ task.level }}">{{ 'moet' if task.level == 'must' else 'kan' }}</span>
+          <strong>{{ task.title }}</strong>
+          <span class="task-detail">{{ task.detail }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if entry.avoid %}
+      <h4 class="subhead">Vermijden</h4>
+      <ul class="avoid-list">
+        {% for item in entry.avoid %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<p class="back-link"><a href="/calendar">← Naar de kalender van deze maand</a></p>
+{% endblock %}

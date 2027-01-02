@@ -187,6 +187,15 @@ authelia.oostrandpark.com {
 	reverse_proxy authelia-admin:8080
 }
 
+# Bonsai Care (2026-01-02): verzorgings-app voor de bonsai-collectie, achter SSO.
+bonsai.oostrandpark.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	import authelia
+	reverse_proxy bonsai:8080
+}
+
 # ntfy (26-12-2026): self-gehoste push voor monitoring-alerts — bewust
 # BUITEN de Authelia-muur. Reden: de ntfy-apps sturen hun access token in de
 # Authorization-header, en `import authelia` strip't die header bovendien

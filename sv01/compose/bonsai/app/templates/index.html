@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Collectie{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Mijn collectie</p>
+    <h1>Bomen</h1>
+    <p class="summary">
+      <strong>{{ tree_count }}</strong> {{ 'boom' if tree_count == 1 else 'bomen' }}
+      <span class="dot">·</span>
+      <strong>{{ total_tasks }}</strong> {{ 'taak' if total_tasks == 1 else 'taken' }} in {{ month_names[today.month - 1] }}
+    </p>
+  </div>
+  <details class="add-panel">
+    <summary class="btn btn-primary">+ Boom toevoegen</summary>
+    <form class="card form-grid" method="post" action="/trees">
+      <label class="field">
+        <span>Naam</span>
+        <input type="text" name="name" required placeholder="Bijv. Witte den #1">
+      </label>
+      <label class="field">
+        <span>Soort</span>
+        <select name="species_id">
+          {% for s in species_rows %}
+          <option value="{{ s.id }}">{{ s.name }} · {{ family_labels.get(s.family, s.family) }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>Binnen / buiten</span>
+        <select name="indoor_outdoor">
+          <option value="buiten">Buiten</option>
+          <option value="binnen">Binnen</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Leeftijd (jaar)</span>
+        <input type="number" name="age_years" min="0" step="1">
+      </label>
+      <label class="field">
+        <span>Pot</span>
+        <input type="text" name="pot" placeholder="Bijv. rechthoekig, bruin">
+      </label>
+      <label class="field">
+        <span>Substraat</span>
+        <input type="text" name="substrate" placeholder="Bijv. akadama/pumice">
+      </label>
+      <label class="field">
+        <span>Laatste verpotting</span>
+        <input type="date" name="last_repot">
+      </label>
+      <label class="field">
+        <span>Laatste mest</span>
+        <input type="date" name="last_fertilized">
+      </label>
+      <label class="field">
+        <span>Verworven</span>
+        <input type="date" name="acquired">
+      </label>
+      <label class="field field-wide">
+        <span>Notities</span>
+        <textarea name="notes" rows="2" placeholder="Korte omschrijving"></textarea>
+      </label>
+      <div class="form-actions field-wide">
+        <button class="btn btn-primary" type="submit">Toevoegen</button>
+      </div>
+    </form>
+  </details>
+</section>
+
+{% if cards %}
+<div class="tree-grid">
+  {% for card in cards %}
+  <a class="tree-card" href="/trees/{{ card.tree.id }}">
+    <div class="thumb">
+      {% if card.photo %}
+      <img src="/photos/thumbs/{{ card.photo|thumb }}" alt="Foto van {{ card.tree.name }}" loading="lazy">
+      {% else %}
+      <span class="emoji" aria-hidden="true">{{ family_emoji.get(card.tree.species_family, '🌱') }}</span>
+      {% endif %}
+    </div>
+    <div class="tree-card-body">
+      <div class="card-top">
+        <h2>{{ card.tree.name }}</h2>
+        <span class="badge badge-{{ card.tree.indoor_outdoor }}">{{ place_labels.get(card.tree.indoor_outdoor, card.tree.indoor_outdoor) }}</span>
+      </div>
+      <p class="species-line">{{ card.tree.species_name or 'Soort onbekend' }}</p>
+      <div class="tasks-line">
+        <span class="tasks-count">Deze maand: {{ card.tasks|length }} {{ 'taak' if card.tasks|length == 1 else 'taken' }}</span>
+        {% if card.tasks %}
+        <ul class="task-titles">
+          {% for task in card.tasks[:2] %}<li>{{ task.title }}</li>{% endfor %}
+          {% if card.tasks|length > 2 %}<li class="muted">+{{ card.tasks|length - 2 }} meer</li>{% endif %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<section class="empty card">
+  <p class="empty-emoji" aria-hidden="true">🌱</p>
+  <h2>Nog geen bomen</h2>
+  <p>Voeg je eerste boom toe via “Boom toevoegen”. Je kunt later ook de bestaande verzameling importeren met <code>python -m app.seed --legacy</code>.</p>
+</section>
+{% endif %}
+
+{% if archived_count %}
+<section class="archived-note">
+  <details>
+    <summary class="muted">{{ archived_count }} gearchiveerde {{ 'boom' if archived_count == 1 else 'bomen' }} · bekijken</summary>
+    <ul class="tree-link-list">
+      {% for tree in archived_rows %}
+      <li><a href="/trees/{{ tree.id }}">{{ tree.name }}</a> <span class="muted">· {{ tree.species_name or 'Soort onbekend' }}</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

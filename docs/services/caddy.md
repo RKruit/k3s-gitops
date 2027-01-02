@@ -37,6 +37,7 @@ tls {
 | homepage.oostrandpark.com | `homepage:3000` | same docker network |
 | tools.oostrandpark.com | `it-tools:80` | same docker network (stateless) |
 | vault.oostrandpark.com | `vault:8080` | Ansible Vault tool ([Ansible Vault](ansible-vault.md)) |
+| bonsai.oostrandpark.com | `bonsai:8080` | Bonsai care planner ([Bonsai Care](bonsai.md)) |
 | grafana.oostrandpark.com | `grafana:3000` | energy dashboards ([Grafana](grafana.md)) |
 | ntfy.oostrandpark.com | `ntfy:80` | **not** the active public path — ntfy is published through the CF tunnel straight to `127.0.0.1:8085`; this route stays as the LAN-resolver fallback. Deliberately no forward_auth: app clients send `Authorization: Bearer`, and the 302 wall breaks them ([ntfy](ntfy.md)) |
 | n8n.oostrandpark.com | `n8n:5678` | workflow automation; `handle /webhook/*` + `/form/*` skip forward_auth, the rest is behind the gate ([n8n](n8n.md)) |

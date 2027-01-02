@@ -60,6 +60,7 @@ nav:
       - Homepage: services/homepage.md
       - IT-Tools: services/it-tools.md
       - Ansible Vault: services/ansible-vault.md
+      - Bonsai Care: services/bonsai.md
       - Grafana: services/grafana.md
       - n8n (automation): services/n8n.md
       - Logs (VictoriaLogs): services/victoria-logs.md

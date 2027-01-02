@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Bonsai Care{% endblock %} · Bonsai Care</title>
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Naar inhoud</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">🌿</span>
+        <span class="brand-text">Bonsai<em>Care</em></span>
+      </a>
+      <nav class="site-nav" aria-label="Hoofdnavigatie">
+        <a href="/" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}>Collectie</a>
+        <a href="/calendar" {% if active == 'calendar' %}class="active" aria-current="page"{% endif %}>Kalender</a>
+        <a href="/soorten" {% if active == 'species' %}class="active" aria-current="page"{% endif %}>Soorten</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    {% if error %}
+    <div class="flash flash-error" role="alert">{{ error }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Bonsai Care · {{ today.year }} · zelfgehost, één gebruiker</p>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <button class="lightbox-close" type="button" aria-label="Sluiten">×</button>
+    <img id="lightbox-img" alt="">
+  </div>
+
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+</body>
+</html>
