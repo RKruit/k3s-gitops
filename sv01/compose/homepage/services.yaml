@@ -43,6 +43,11 @@
         href: https://vault.oostrandpark.com
         server: local
         container: sv01-vault-tool
+    - Bonsai Care:
+        icon: mdi-tree
+        href: https://bonsai.oostrandpark.com
+        server: local
+        container: sv01-bonsai
     - Homey Energie:
         icon: mdi-home-bolt
         href: https://my.homey.app
